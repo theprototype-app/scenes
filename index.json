@@ -83,7 +83,7 @@
 				"walkable",
 				"doors"
 			],
-			"bytes": 33359,
+			"bytes": 31334,
 			"scene": "templates/tavern-interior/scene.tpscene",
 			"thumb": "templates/tavern-interior/thumb.webp"
 		},
