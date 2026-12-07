@@ -435,7 +435,7 @@
 				"co-op",
 				"vr"
 			],
-			"bytes": 65629,
+			"bytes": 64055,
 			"scene": "games/towers/scene.tpscene",
 			"thumb": "games/towers/thumb.webp"
 		},
@@ -588,7 +588,7 @@
 				"co-op",
 				"vr"
 			],
-			"bytes": 30670,
+			"bytes": 28796,
 			"scene": "games/escape-room/scene.tpscene",
 			"thumb": "games/escape-room/thumb.webp"
 		},
@@ -638,7 +638,7 @@
 				"co-op",
 				"vr"
 			],
-			"bytes": 133814,
+			"bytes": 130184,
 			"scene": "games/sky-run/scene.tpscene",
 			"thumb": "games/sky-run/thumb.webp"
 		},
