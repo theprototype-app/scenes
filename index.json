@@ -222,7 +222,7 @@
 		{
 			"slug": "product-shot",
 			"title": "Product shot",
-			"description": "A pedestal with a glossy knot, a glass ball and a gold cube under the Product shot look: press Bake light for soft shadows, then Photo… for a path-traced still, or try the Cinematic and Stylised presets.",
+			"description": "A pedestal with a glossy knot, a glass ball and a gold cube under the Product shot look: press Bake light for soft shadows, then Photo… for a path-traced still, or try the Cinematic and Stylised presets. The knot holds three colour variants (Inspector > Variants).",
 			"author": "theprototype",
 			"license": "CC0-1.0",
 			"tags": [
@@ -230,9 +230,10 @@
 				"bake",
 				"photo",
 				"starter",
-				"lighting"
+				"lighting",
+				"variants"
 			],
-			"bytes": 5253,
+			"bytes": 5404,
 			"scene": "templates/product-shot/scene.tpscene",
 			"thumb": "templates/product-shot/thumb.webp"
 		},
