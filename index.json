@@ -24,7 +24,7 @@
 				"walkable",
 				"doors"
 			],
-			"bytes": 12238,
+			"bytes": 11428,
 			"scene": "templates/architecture-shell/scene.tpscene",
 			"thumb": "templates/architecture-shell/thumb.webp"
 		},
@@ -40,7 +40,7 @@
 				"castle",
 				"walkable"
 			],
-			"bytes": 26146,
+			"bytes": 25853,
 			"scene": "templates/castle-courtyard/scene.tpscene",
 			"thumb": "templates/castle-courtyard/thumb.webp"
 		},
@@ -56,7 +56,7 @@
 				"nature",
 				"walkable"
 			],
-			"bytes": 24208,
+			"bytes": 23478,
 			"scene": "templates/forest-clearing/scene.tpscene",
 			"thumb": "templates/forest-clearing/thumb.webp"
 		},
@@ -73,7 +73,7 @@
 				"walkable",
 				"doors"
 			],
-			"bytes": 33359,
+			"bytes": 34062,
 			"scene": "templates/tavern-interior/scene.tpscene",
 			"thumb": "templates/tavern-interior/thumb.webp"
 		},
@@ -91,7 +91,7 @@
 				"doors",
 				"fantasy"
 			],
-			"bytes": 24407,
+			"bytes": 24760,
 			"scene": "templates/wizards-tower/scene.tpscene",
 			"thumb": "templates/wizards-tower/thumb.webp"
 		},
@@ -108,7 +108,7 @@
 				"walkable",
 				"doors"
 			],
-			"bytes": 28660,
+			"bytes": 28806,
 			"scene": "templates/market-square/scene.tpscene",
 			"thumb": "templates/market-square/thumb.webp"
 		},
@@ -124,7 +124,7 @@
 				"materials",
 				"starter"
 			],
-			"bytes": 4411,
+			"bytes": 4641,
 			"scene": "templates/shader-garden/scene.tpscene",
 			"thumb": "templates/shader-garden/thumb.webp"
 		},
@@ -156,7 +156,7 @@
 				"physics",
 				"starter"
 			],
-			"bytes": 66505,
+			"bytes": 12855,
 			"scene": "templates/topple-tower/scene.tpscene",
 			"thumb": "templates/topple-tower/thumb.webp"
 		},
@@ -172,7 +172,7 @@
 				"video",
 				"starter"
 			],
-			"bytes": 13275,
+			"bytes": 13528,
 			"scene": "templates/film-set/scene.tpscene",
 			"thumb": "templates/film-set/thumb.webp"
 		},
@@ -205,7 +205,7 @@
 				"starter",
 				"3d text"
 			],
-			"bytes": 4779,
+			"bytes": 4985,
 			"scene": "templates/text-sign/scene.tpscene",
 			"thumb": "templates/text-sign/thumb.webp"
 		},
@@ -306,7 +306,7 @@
 				"water",
 				"showcase"
 			],
-			"bytes": 236549,
+			"bytes": 75935,
 			"scene": "examples/aquarium/scene.tpscene",
 			"thumb": "examples/aquarium/thumb.webp"
 		},
@@ -321,7 +321,7 @@
 				"physics",
 				"showcase"
 			],
-			"bytes": 36761,
+			"bytes": 33848,
 			"scene": "examples/pool-party/scene.tpscene",
 			"thumb": "examples/pool-party/thumb.webp"
 		},
@@ -335,7 +335,7 @@
 				"water",
 				"showcase"
 			],
-			"bytes": 27208,
+			"bytes": 22816,
 			"scene": "examples/island-ocean/scene.tpscene",
 			"thumb": "examples/island-ocean/thumb.webp"
 		},
@@ -350,7 +350,7 @@
 				"jiggle",
 				"toy"
 			],
-			"bytes": 66124,
+			"bytes": 63322,
 			"scene": "examples/jelly-room/scene.tpscene",
 			"thumb": "examples/jelly-room/thumb.webp"
 		},
@@ -365,7 +365,7 @@
 				"fluid",
 				"toy"
 			],
-			"bytes": 10582,
+			"bytes": 7094,
 			"scene": "examples/fluid-tank-toy/scene.tpscene",
 			"thumb": "examples/fluid-tank-toy/thumb.webp"
 		},
@@ -381,7 +381,7 @@
 				"water",
 				"diorama"
 			],
-			"bytes": 106378,
+			"bytes": 87846,
 			"scene": "examples/water-works/scene.tpscene",
 			"thumb": "examples/water-works/thumb.webp"
 		}
@@ -668,7 +668,7 @@
 				"primitives",
 				"co-op"
 			],
-			"bytes": 70802,
+			"bytes": 71656,
 			"scene": "contests/make-a-mirror/scene.tpscene",
 			"thumb": "contests/make-a-mirror/thumb.webp",
 			"contest": "contests/make-a-mirror/contest.json"
@@ -685,7 +685,7 @@
 				"animation",
 				"cameras"
 			],
-			"bytes": 1682276,
+			"bytes": 1680071,
 			"scene": "contests/follow-the-beat/scene.tpscene",
 			"thumb": "contests/follow-the-beat/thumb.webp",
 			"contest": "contests/follow-the-beat/contest.json"
