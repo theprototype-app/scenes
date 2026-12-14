@@ -291,16 +291,19 @@
 		{
 			"slug": "starter-game",
 			"title": "Starter game",
-			"description": "A game that feels finished: a title screen, a pause menu, a gamepad-ready third-person camera, save slots and a character who talks",
+			"description": "A game that feels finished: a title screen, a pause menu, a third-person camera, save slots, a character who talks, and two levels joined by a portal. Gather the wood and light the beacon.",
 			"author": "theprototype",
 			"license": "CC0-1.0",
 			"tags": [
 				"game",
 				"starter",
 				"dialogue",
-				"menus"
+				"menus",
+				"levels",
+				"portal",
+				"kits"
 			],
-			"bytes": 5598,
+			"bytes": 37453,
 			"scene": "templates/starter-game/scene.tpscene",
 			"thumb": "templates/starter-game/thumb.webp"
 		}
@@ -410,7 +413,7 @@
 		{
 			"slug": "starter-dash",
 			"title": "Starter Dash",
-			"description": "The smallest complete game: press Start, walk onto the five gold coins, \"You win!\" and Play again. Built only from the Game Kit and the HUD (no module, no code), so it exports for itch.io, CrazyGames or any static host and runs with no internet. Touch stick and jump on phones.",
+			"description": "The smallest complete game: press Start, walk onto the five gold coins, \"You win!\" and Play again. Built from the Game Kit, the HUD and two nodes of the node library, Pickup and Tally (no module, no code of its own), so it exports for itch.io, CrazyGames or any static host and runs with no internet. Touch stick and jump on phones.",
 			"author": "theprototype",
 			"license": "CC0-1.0",
 			"tags": [
@@ -419,7 +422,7 @@
 				"export",
 				"touch"
 			],
-			"bytes": 6350,
+			"bytes": 9044,
 			"scene": "games/starter-dash/scene.tpscene",
 			"thumb": "games/starter-dash/thumb.webp"
 		},
