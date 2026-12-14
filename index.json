@@ -16,16 +16,6 @@
 			"thumb": "templates/level-blockout/thumb.webp"
 		},
 		{
-			"slug": "physics-playground",
-			"title": "Physics playground",
-			"description": "Static floor and ramp, a dynamic cube pyramid, dominos and a bouncy ball — press P to simulate",
-			"author": "theprototype",
-			"license": "CC0-1.0",
-			"bytes": 3542,
-			"scene": "templates/physics-playground/scene.tpscene",
-			"thumb": "templates/physics-playground/thumb.webp"
-		},
-		{
 			"slug": "architecture-shell",
 			"title": "Architecture shell",
 			"description": "A room shell built from the kits to block interiors out in: sandstone walls on flagstones, a door that opens, a window with shutters, columns, ceiling beams and a slate half roof. Press Play and walk in.",
@@ -38,7 +28,7 @@
 				"walkable",
 				"doors"
 			],
-			"bytes": 12238,
+			"bytes": 11428,
 			"scene": "templates/architecture-shell/scene.tpscene",
 			"thumb": "templates/architecture-shell/thumb.webp"
 		},
@@ -54,7 +44,7 @@
 				"castle",
 				"walkable"
 			],
-			"bytes": 26146,
+			"bytes": 25853,
 			"scene": "templates/castle-courtyard/scene.tpscene",
 			"thumb": "templates/castle-courtyard/thumb.webp"
 		},
@@ -70,7 +60,7 @@
 				"nature",
 				"walkable"
 			],
-			"bytes": 24208,
+			"bytes": 23478,
 			"scene": "templates/forest-clearing/scene.tpscene",
 			"thumb": "templates/forest-clearing/thumb.webp"
 		},
@@ -87,7 +77,7 @@
 				"walkable",
 				"doors"
 			],
-			"bytes": 33359,
+			"bytes": 34062,
 			"scene": "templates/tavern-interior/scene.tpscene",
 			"thumb": "templates/tavern-interior/thumb.webp"
 		},
@@ -105,7 +95,7 @@
 				"doors",
 				"fantasy"
 			],
-			"bytes": 24407,
+			"bytes": 24760,
 			"scene": "templates/wizards-tower/scene.tpscene",
 			"thumb": "templates/wizards-tower/thumb.webp"
 		},
@@ -122,7 +112,7 @@
 				"walkable",
 				"doors"
 			],
-			"bytes": 28660,
+			"bytes": 28806,
 			"scene": "templates/market-square/scene.tpscene",
 			"thumb": "templates/market-square/thumb.webp"
 		},
@@ -138,7 +128,7 @@
 				"materials",
 				"starter"
 			],
-			"bytes": 4411,
+			"bytes": 4641,
 			"scene": "templates/shader-garden/scene.tpscene",
 			"thumb": "templates/shader-garden/thumb.webp"
 		},
@@ -171,7 +161,7 @@
 				"physics",
 				"starter"
 			],
-			"bytes": 66505,
+			"bytes": 12855,
 			"scene": "templates/topple-tower/scene.tpscene",
 			"thumb": "templates/topple-tower/thumb.webp"
 		},
@@ -187,7 +177,7 @@
 				"video",
 				"starter"
 			],
-			"bytes": 13275,
+			"bytes": 13528,
 			"scene": "templates/film-set/scene.tpscene",
 			"thumb": "templates/film-set/thumb.webp"
 		},
@@ -203,7 +193,7 @@
 				"starter",
 				"3d text"
 			],
-			"bytes": 4779,
+			"bytes": 4985,
 			"scene": "templates/text-sign/scene.tpscene",
 			"thumb": "templates/text-sign/thumb.webp"
 		},
@@ -298,16 +288,6 @@
 	],
 	"examples": [
 		{
-			"slug": "lighthouse-island",
-			"title": "Lighthouse island",
-			"description": "A small primitive-built lighthouse on an island — an example of composing simple shapes",
-			"author": "theprototype",
-			"license": "CC0-1.0",
-			"bytes": 3380,
-			"scene": "examples/lighthouse-island/scene.tpscene",
-			"thumb": "examples/lighthouse-island/thumb.webp"
-		},
-		{
 			"slug": "aquarium",
 			"title": "Aquarium",
 			"description": "A reef tank: clownfish, blue tangs and angelfish swimming with the motion nodes (Follow Path, Wander, Body Wave) among coral, plants and an air stone",
@@ -346,7 +326,7 @@
 				"water",
 				"showcase"
 			],
-			"bytes": 27208,
+			"bytes": 22816,
 			"scene": "examples/island-ocean/scene.tpscene",
 			"thumb": "examples/island-ocean/thumb.webp"
 		},
@@ -679,7 +659,7 @@
 				"primitives",
 				"co-op"
 			],
-			"bytes": 70802,
+			"bytes": 71656,
 			"scene": "contests/make-a-mirror/scene.tpscene",
 			"thumb": "contests/make-a-mirror/thumb.webp",
 			"contest": "contests/make-a-mirror/contest.json"
@@ -696,7 +676,7 @@
 				"animation",
 				"cameras"
 			],
-			"bytes": 1682276,
+			"bytes": 1680071,
 			"scene": "contests/follow-the-beat/scene.tpscene",
 			"thumb": "contests/follow-the-beat/thumb.webp",
 			"contest": "contests/follow-the-beat/contest.json"
