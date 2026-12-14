@@ -306,7 +306,7 @@
 				"water",
 				"showcase"
 			],
-			"bytes": 75935,
+			"bytes": 236549,
 			"scene": "examples/aquarium/scene.tpscene",
 			"thumb": "examples/aquarium/thumb.webp"
 		},
@@ -321,7 +321,7 @@
 				"physics",
 				"showcase"
 			],
-			"bytes": 33848,
+			"bytes": 36761,
 			"scene": "examples/pool-party/scene.tpscene",
 			"thumb": "examples/pool-party/thumb.webp"
 		},
@@ -350,7 +350,7 @@
 				"jiggle",
 				"toy"
 			],
-			"bytes": 63322,
+			"bytes": 66124,
 			"scene": "examples/jelly-room/scene.tpscene",
 			"thumb": "examples/jelly-room/thumb.webp"
 		},
@@ -365,7 +365,7 @@
 				"fluid",
 				"toy"
 			],
-			"bytes": 7094,
+			"bytes": 10582,
 			"scene": "examples/fluid-tank-toy/scene.tpscene",
 			"thumb": "examples/fluid-tank-toy/thumb.webp"
 		},
@@ -381,7 +381,7 @@
 				"water",
 				"diorama"
 			],
-			"bytes": 87846,
+			"bytes": 106378,
 			"scene": "examples/water-works/scene.tpscene",
 			"thumb": "examples/water-works/thumb.webp"
 		}
