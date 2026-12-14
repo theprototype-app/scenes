@@ -442,10 +442,10 @@
 			"modules": [
 				{
 					"id": "football",
-					"version": "1.4.0"
+					"version": "1.5.0"
 				}
 			],
-			"bytes": 112472,
+			"bytes": 62833,
 			"scene": "games/football/scene.tpscene",
 			"thumb": "games/football/thumb.webp"
 		},
@@ -488,14 +488,14 @@
 			"modules": [
 				{
 					"id": "dungeon",
-					"version": "2.3.0"
+					"version": "2.5.0"
 				},
 				{
 					"id": "dungeon-realms",
-					"version": "2.4.0"
+					"version": "2.5.0"
 				}
 			],
-			"bytes": 18209,
+			"bytes": 18228,
 			"scene": "games/dungeon-realms/scene.tpscene",
 			"thumb": "games/dungeon-realms/thumb.webp"
 		},
@@ -514,10 +514,10 @@
 			"modules": [
 				{
 					"id": "untangle",
-					"version": "2.4.1"
+					"version": "2.5.0"
 				}
 			],
-			"bytes": 22011,
+			"bytes": 21943,
 			"scene": "games/untangle/scene.tpscene",
 			"thumb": "games/untangle/thumb.webp"
 		},
@@ -536,14 +536,14 @@
 			"modules": [
 				{
 					"id": "health",
-					"version": "1.0.0"
+					"version": "1.1.0"
 				},
 				{
 					"id": "waves",
-					"version": "2.3.0"
+					"version": "2.4.0"
 				}
 			],
-			"bytes": 338388,
+			"bytes": 111154,
 			"scene": "games/waves/scene.tpscene",
 			"thumb": "games/waves/thumb.webp"
 		},
@@ -560,7 +560,7 @@
 				"co-op",
 				"vr"
 			],
-			"bytes": 28796,
+			"bytes": 35314,
 			"scene": "games/escape-room/scene.tpscene",
 			"thumb": "games/escape-room/thumb.webp"
 		},
