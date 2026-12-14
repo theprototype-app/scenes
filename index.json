@@ -4,10 +4,14 @@
 		{
 			"slug": "level-blockout",
 			"title": "Level blockout",
-			"description": "Greybox kit: floor, ramp to a platform, steps, walls and cover blocks",
+			"description": "A greybox course you can walk: a ramp and steps up to a platform, three markers to find and a goal at the top",
 			"author": "theprototype",
 			"license": "CC0-1.0",
-			"bytes": 3279,
+			"tags": [
+				"greybox",
+				"level design"
+			],
+			"bytes": 8582,
 			"scene": "templates/level-blockout/scene.tpscene",
 			"thumb": "templates/level-blockout/thumb.webp"
 		},
@@ -139,20 +143,21 @@
 			"thumb": "templates/shader-garden/thumb.webp"
 		},
 		{
-			"slug": "agent-workshop",
-			"title": "Agent workshop",
-			"description": "A plain room for Claude to build in: ask for a curvy vase on the table, a handrail, a star-shaped sign above the door, a wood or glass look — then say “undo that”.",
+			"slug": "ai-starter",
+			"title": "AI starter",
+			"description": "A small plot to build on with the AI: a workbench, a door, a fire pit, a finish arch and four gems to find. Ask for hills and a lake, a campfire that crackles, a curvy vase on the table, then say \"undo that\"",
 			"author": "theprototype",
 			"license": "CC0-1.0",
 			"tags": [
 				"ai",
 				"agent",
 				"claude",
-				"starter"
+				"starter",
+				"game"
 			],
-			"bytes": 4454,
-			"scene": "templates/agent-workshop/scene.tpscene",
-			"thumb": "templates/agent-workshop/thumb.webp"
+			"bytes": 9869,
+			"scene": "templates/ai-starter/scene.tpscene",
+			"thumb": "templates/ai-starter/thumb.webp"
 		},
 		{
 			"slug": "topple-tower",
@@ -185,23 +190,6 @@
 			"bytes": 13275,
 			"scene": "templates/film-set/scene.tpscene",
 			"thumb": "templates/film-set/thumb.webp"
-		},
-		{
-			"slug": "game-plot",
-			"title": "Game plot",
-			"description": "An empty plot for Claude to turn into a game: ask for hills with a forest and a lake, a campfire that crackles, a race HUD and a start spot — then “check my game”.",
-			"author": "theprototype",
-			"license": "CC0-1.0",
-			"tags": [
-				"ai",
-				"agent",
-				"claude",
-				"starter",
-				"game"
-			],
-			"bytes": 4302,
-			"scene": "templates/game-plot/scene.tpscene",
-			"thumb": "templates/game-plot/thumb.webp"
 		},
 		{
 			"slug": "text-sign",
