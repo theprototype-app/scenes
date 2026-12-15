@@ -146,9 +146,11 @@ the small bundled seed with an empty Games tab.
    zip when saved with assets enabled).
 2. Save as `.tpscene`, drop it under `templates/<slug>/`, `examples/<slug>/` or
    `games/<slug>/` with a `thumb.webp` (480x270).
-3. Add its row to `index.json` (`bytes` = the file size; a game also lists the
-   `modules` it needs).
-4. Commit, re-point the tag.
+3. Add its row to `index.json` (a game also lists the `modules` it needs), then
+   run `node scripts/check-index.cjs --write` to set `bytes` from the file. CI
+   runs the same check without `--write`; run it after replacing any scene.
+4. A third-party file inside the scene gets a row in [CREDITS.md](CREDITS.md).
+5. Commit, re-point the tag.
 
 The core repo's `scripts/author-templates.cjs` regenerates the seed templates
 programmatically and can write this repo's tree via `--out`.
@@ -156,4 +158,5 @@ programmatically and can write this repo's tree via `--out`.
 ## License
 
 Content in this repo is [CC0 1.0](LICENSE) unless a scene's `license` field
-says otherwise.
+says otherwise. Third-party files inside a scene are listed in
+[CREDITS.md](CREDITS.md).

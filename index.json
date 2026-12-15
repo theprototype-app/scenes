@@ -4,22 +4,16 @@
 		{
 			"slug": "level-blockout",
 			"title": "Level blockout",
-			"description": "Greybox kit: floor, ramp to a platform, steps, walls and cover blocks",
+			"description": "A greybox course you can walk: a ramp and steps up to a platform, three markers to find and a goal at the top",
 			"author": "theprototype",
 			"license": "CC0-1.0",
-			"bytes": 3279,
+			"tags": [
+				"greybox",
+				"level design"
+			],
+			"bytes": 8582,
 			"scene": "templates/level-blockout/scene.tpscene",
 			"thumb": "templates/level-blockout/thumb.webp"
-		},
-		{
-			"slug": "physics-playground",
-			"title": "Physics playground",
-			"description": "Static floor and ramp, a dynamic cube pyramid, dominos and a bouncy ball — press P to simulate",
-			"author": "theprototype",
-			"license": "CC0-1.0",
-			"bytes": 3542,
-			"scene": "templates/physics-playground/scene.tpscene",
-			"thumb": "templates/physics-playground/thumb.webp"
 		},
 		{
 			"slug": "architecture-shell",
@@ -34,7 +28,7 @@
 				"walkable",
 				"doors"
 			],
-			"bytes": 12238,
+			"bytes": 11428,
 			"scene": "templates/architecture-shell/scene.tpscene",
 			"thumb": "templates/architecture-shell/thumb.webp"
 		},
@@ -50,7 +44,7 @@
 				"castle",
 				"walkable"
 			],
-			"bytes": 26146,
+			"bytes": 25853,
 			"scene": "templates/castle-courtyard/scene.tpscene",
 			"thumb": "templates/castle-courtyard/thumb.webp"
 		},
@@ -66,7 +60,7 @@
 				"nature",
 				"walkable"
 			],
-			"bytes": 24208,
+			"bytes": 23478,
 			"scene": "templates/forest-clearing/scene.tpscene",
 			"thumb": "templates/forest-clearing/thumb.webp"
 		},
@@ -83,7 +77,7 @@
 				"walkable",
 				"doors"
 			],
-			"bytes": 33359,
+			"bytes": 34062,
 			"scene": "templates/tavern-interior/scene.tpscene",
 			"thumb": "templates/tavern-interior/thumb.webp"
 		},
@@ -101,7 +95,7 @@
 				"doors",
 				"fantasy"
 			],
-			"bytes": 24407,
+			"bytes": 24760,
 			"scene": "templates/wizards-tower/scene.tpscene",
 			"thumb": "templates/wizards-tower/thumb.webp"
 		},
@@ -118,7 +112,7 @@
 				"walkable",
 				"doors"
 			],
-			"bytes": 28660,
+			"bytes": 28806,
 			"scene": "templates/market-square/scene.tpscene",
 			"thumb": "templates/market-square/thumb.webp"
 		},
@@ -134,25 +128,26 @@
 				"materials",
 				"starter"
 			],
-			"bytes": 4411,
+			"bytes": 4641,
 			"scene": "templates/shader-garden/scene.tpscene",
 			"thumb": "templates/shader-garden/thumb.webp"
 		},
 		{
-			"slug": "agent-workshop",
-			"title": "Agent workshop",
-			"description": "A plain room for Claude to build in: ask for a curvy vase on the table, a handrail, a star-shaped sign above the door, a wood or glass look — then say “undo that”.",
+			"slug": "ai-starter",
+			"title": "AI starter",
+			"description": "A small plot to build on with the AI: a workbench, a door, a fire pit, a finish arch and four gems to find. Ask for hills and a lake, a campfire that crackles, a curvy vase on the table, then say \"undo that\"",
 			"author": "theprototype",
 			"license": "CC0-1.0",
 			"tags": [
 				"ai",
 				"agent",
 				"claude",
-				"starter"
+				"starter",
+				"game"
 			],
-			"bytes": 4454,
-			"scene": "templates/agent-workshop/scene.tpscene",
-			"thumb": "templates/agent-workshop/thumb.webp"
+			"bytes": 9869,
+			"scene": "templates/ai-starter/scene.tpscene",
+			"thumb": "templates/ai-starter/thumb.webp"
 		},
 		{
 			"slug": "topple-tower",
@@ -166,7 +161,7 @@
 				"physics",
 				"starter"
 			],
-			"bytes": 66505,
+			"bytes": 12855,
 			"scene": "templates/topple-tower/scene.tpscene",
 			"thumb": "templates/topple-tower/thumb.webp"
 		},
@@ -182,26 +177,9 @@
 				"video",
 				"starter"
 			],
-			"bytes": 13275,
+			"bytes": 13528,
 			"scene": "templates/film-set/scene.tpscene",
 			"thumb": "templates/film-set/thumb.webp"
-		},
-		{
-			"slug": "game-plot",
-			"title": "Game plot",
-			"description": "An empty plot for Claude to turn into a game: ask for hills with a forest and a lake, a campfire that crackles, a race HUD and a start spot — then “check my game”.",
-			"author": "theprototype",
-			"license": "CC0-1.0",
-			"tags": [
-				"ai",
-				"agent",
-				"claude",
-				"starter",
-				"game"
-			],
-			"bytes": 4302,
-			"scene": "templates/game-plot/scene.tpscene",
-			"thumb": "templates/game-plot/thumb.webp"
 		},
 		{
 			"slug": "text-sign",
@@ -215,7 +193,7 @@
 				"starter",
 				"3d text"
 			],
-			"bytes": 4779,
+			"bytes": 4985,
 			"scene": "templates/text-sign/scene.tpscene",
 			"thumb": "templates/text-sign/thumb.webp"
 		},
@@ -291,31 +269,24 @@
 		{
 			"slug": "starter-game",
 			"title": "Starter game",
-			"description": "A game that feels finished: a title screen, a pause menu, a gamepad-ready third-person camera, save slots and a character who talks",
+			"description": "A game that feels finished: a title screen, a pause menu, a third-person camera, save slots, a character who talks, and two levels joined by a portal. Gather the wood and light the beacon.",
 			"author": "theprototype",
 			"license": "CC0-1.0",
 			"tags": [
 				"game",
 				"starter",
 				"dialogue",
-				"menus"
+				"menus",
+				"levels",
+				"portal",
+				"kits"
 			],
-			"bytes": 5598,
+			"bytes": 37453,
 			"scene": "templates/starter-game/scene.tpscene",
 			"thumb": "templates/starter-game/thumb.webp"
 		}
 	],
 	"examples": [
-		{
-			"slug": "lighthouse-island",
-			"title": "Lighthouse island",
-			"description": "A small primitive-built lighthouse on an island — an example of composing simple shapes",
-			"author": "theprototype",
-			"license": "CC0-1.0",
-			"bytes": 3380,
-			"scene": "examples/lighthouse-island/scene.tpscene",
-			"thumb": "examples/lighthouse-island/thumb.webp"
-		},
 		{
 			"slug": "aquarium",
 			"title": "Aquarium",
@@ -355,7 +326,7 @@
 				"water",
 				"showcase"
 			],
-			"bytes": 27208,
+			"bytes": 22816,
 			"scene": "examples/island-ocean/scene.tpscene",
 			"thumb": "examples/island-ocean/thumb.webp"
 		},
@@ -410,7 +381,7 @@
 		{
 			"slug": "starter-dash",
 			"title": "Starter Dash",
-			"description": "The smallest complete game: press Start, walk onto the five gold coins, \"You win!\" and Play again. Built only from the Game Kit and the HUD (no module, no code), so it exports for itch.io, CrazyGames or any static host and runs with no internet. Touch stick and jump on phones.",
+			"description": "The smallest complete game: press Start, walk onto the five gold coins, \"You win!\" and Play again. Built from the Game Kit, the HUD and two nodes of the node library, Pickup and Tally (no module, no code of its own), so it exports for itch.io, CrazyGames or any static host and runs with no internet. Touch stick and jump on phones.",
 			"author": "theprototype",
 			"license": "CC0-1.0",
 			"tags": [
@@ -419,7 +390,7 @@
 				"export",
 				"touch"
 			],
-			"bytes": 6350,
+			"bytes": 9044,
 			"scene": "games/starter-dash/scene.tpscene",
 			"thumb": "games/starter-dash/thumb.webp"
 		},
@@ -436,7 +407,7 @@
 				"co-op",
 				"vr"
 			],
-			"bytes": 65629,
+			"bytes": 64055,
 			"scene": "games/towers/scene.tpscene",
 			"thumb": "games/towers/thumb.webp"
 		},
@@ -452,7 +423,7 @@
 				"sandbox",
 				"vr"
 			],
-			"bytes": 60179,
+			"bytes": 60218,
 			"scene": "games/stars-room/scene.tpscene",
 			"thumb": "games/stars-room/thumb.webp"
 		},
@@ -471,10 +442,10 @@
 			"modules": [
 				{
 					"id": "football",
-					"version": "1.4.0"
+					"version": "1.5.0"
 				}
 			],
-			"bytes": 112472,
+			"bytes": 62833,
 			"scene": "games/football/scene.tpscene",
 			"thumb": "games/football/thumb.webp"
 		},
@@ -498,7 +469,7 @@
 					"version": "0.2.0"
 				}
 			],
-			"bytes": 97557,
+			"bytes": 82812,
 			"scene": "games/jam-room/scene.tpscene",
 			"thumb": "games/jam-room/thumb.webp"
 		},
@@ -517,14 +488,14 @@
 			"modules": [
 				{
 					"id": "dungeon",
-					"version": "2.3.0"
+					"version": "2.5.0"
 				},
 				{
 					"id": "dungeon-realms",
-					"version": "2.4.0"
+					"version": "2.5.0"
 				}
 			],
-			"bytes": 18209,
+			"bytes": 17441,
 			"scene": "games/dungeon-realms/scene.tpscene",
 			"thumb": "games/dungeon-realms/thumb.webp"
 		},
@@ -543,10 +514,10 @@
 			"modules": [
 				{
 					"id": "untangle",
-					"version": "2.4.1"
+					"version": "2.5.0"
 				}
 			],
-			"bytes": 22011,
+			"bytes": 21943,
 			"scene": "games/untangle/scene.tpscene",
 			"thumb": "games/untangle/thumb.webp"
 		},
@@ -565,14 +536,14 @@
 			"modules": [
 				{
 					"id": "health",
-					"version": "1.0.0"
+					"version": "1.1.0"
 				},
 				{
 					"id": "waves",
-					"version": "2.3.0"
+					"version": "2.4.0"
 				}
 			],
-			"bytes": 338388,
+			"bytes": 111154,
 			"scene": "games/waves/scene.tpscene",
 			"thumb": "games/waves/thumb.webp"
 		},
@@ -589,7 +560,7 @@
 				"co-op",
 				"vr"
 			],
-			"bytes": 30670,
+			"bytes": 35314,
 			"scene": "games/escape-room/scene.tpscene",
 			"thumb": "games/escape-room/thumb.webp"
 		},
@@ -622,7 +593,7 @@
 				"casual",
 				"vr"
 			],
-			"bytes": 41046,
+			"bytes": 39259,
 			"scene": "games/mini-golf/scene.tpscene",
 			"thumb": "games/mini-golf/thumb.webp"
 		},
@@ -639,7 +610,7 @@
 				"co-op",
 				"vr"
 			],
-			"bytes": 133814,
+			"bytes": 130184,
 			"scene": "games/sky-run/scene.tpscene",
 			"thumb": "games/sky-run/thumb.webp"
 		},
@@ -688,7 +659,7 @@
 				"primitives",
 				"co-op"
 			],
-			"bytes": 70802,
+			"bytes": 71656,
 			"scene": "contests/make-a-mirror/scene.tpscene",
 			"thumb": "contests/make-a-mirror/thumb.webp",
 			"contest": "contests/make-a-mirror/contest.json"
@@ -705,7 +676,7 @@
 				"animation",
 				"cameras"
 			],
-			"bytes": 1682276,
+			"bytes": 1680071,
 			"scene": "contests/follow-the-beat/scene.tpscene",
 			"thumb": "contests/follow-the-beat/thumb.webp",
 			"contest": "contests/follow-the-beat/contest.json"
