@@ -284,6 +284,22 @@
 			"bytes": 37453,
 			"scene": "templates/starter-game/scene.tpscene",
 			"thumb": "templates/starter-game/thumb.webp"
+		},
+		{
+			"slug": "motion-starter",
+			"title": "Motion starter",
+			"description": "Five things that move, one idea each: a bouncing ball, a turning sign, a breathing lamp, a fading cube and a door that opens when you click it. Press Play to see them move, open the Animation window and pick Graph to see each curve, or right-click a value in the Inspector and pick Animate this.",
+			"author": "theprototype",
+			"license": "CC0-1.0",
+			"tags": [
+				"animation",
+				"curves",
+				"keys",
+				"starter"
+			],
+			"bytes": 6280,
+			"scene": "templates/motion-starter/scene.tpscene",
+			"thumb": "templates/motion-starter/thumb.webp"
 		}
 	],
 	"examples": [
