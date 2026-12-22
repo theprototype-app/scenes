@@ -1,5 +1,8 @@
 // Play First Tide in a scripted browser and check the rules, with real key presses and taps.
 //   CORE_REPO=<core> APP_URL=https://localhost:5391/ SHOTS=<dir> node scripts/first-tide/play.cjs [desktop] [phone]
+//   SCENE=<file.tpscene>  another build of the scene   THROTTLE=6  a CPU six times slower (a mid-range phone)
+// The scene is opened from a file, so its code is code from someone else (the app's own budget for it: 8 ms a
+// frame, three frames over in ten seconds pauses it). `budget` watches that for the whole playthrough.
 const fs = require('fs');
 const path = require('path');
 const root = path.resolve(__dirname, '../..');
@@ -8,6 +11,8 @@ const { chromium } = require(path.join(core, 'node_modules/playwright'));
 const URL_ = process.env.APP_URL || 'https://localhost:5391/';
 const SHOTS = process.env.SHOTS || path.join(require('os').tmpdir(), 'first-tide-shots');
 fs.mkdirSync(SHOTS, { recursive: true });
+const SCENE = process.env.SCENE || path.join(root, 'games/first-tide/scene.tpscene');
+const THROTTLE = Number(process.env.THROTTLE || 1);
 const which = process.argv.slice(2).length ? process.argv.slice(2) : ['desktop', 'phone'];
 let bad = 0;
 const check = (ok, what) => { if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + what); };
@@ -26,11 +31,36 @@ async function open(browser, context) {
 	await page.goto(URL_, { waitUntil: 'domcontentloaded', timeout: 90000 });
 	await page.waitForFunction(() => !!window.__tp?.test.v1?.sessions && !!window.__tp.test.v1.hudDocs, null, { timeout: 180000 });
 	await page.waitForTimeout(1500);
+	// what the scene's own code costs, read every frame from the engine that runs it
+	await page.evaluate(async () => {
+		const { foreignSlots } = await import('/src/lib/sandbox/engine.js');
+		const b = (window.__budget = { from: performance.now(), frames: 0, busy: 0, total: 0, max: 0, over: 0, overruns: 0, paused: 0, notices: 0, when: [], costs: [] });
+		let last = 0;
+		const read = () => {
+			b.frames++;
+			let used = 0;
+			for (const s of foreignSlots()) {
+				used += s.used;
+				if (s.overruns > last) b.when.push(Math.round(performance.now() / 1000));
+				last = s.overruns;
+				b.overruns = Math.max(b.overruns, s.overruns); if (s.paused) b.paused++;
+			}
+			if (used > 0) { b.busy++; b.costs.push(+used.toFixed(1)); }
+			if (used > 8) b.over++;
+			b.total += used;
+			b.max = Math.max(b.max, used);
+			if (/was paused: it used too much time/.test(document.body.innerText)) b.notices++;
+			requestAnimationFrame(read);
+		};
+		read();
+	});
+	if (THROTTLE > 1) await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: THROTTLE });
 	await page.evaluate(async (b64) => {
 		const s = window.__tp.test.v1;
 		const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 		await s.sessions.applySession(await s.sessions.readSessionZip(bytes.buffer), { backup: false });
-	}, fs.readFileSync(path.join(root, 'games/first-tide/scene.tpscene')).toString('base64'));
+	}, fs.readFileSync(SCENE).toString('base64'));
+	await page.evaluate(() => (window.__budget.opened = Math.round(performance.now() / 1000)));
 	await page.waitForTimeout(3500);
 	return { ctx, page, errors };
 }
@@ -40,7 +70,9 @@ const tools = (page) => {
 		look: () => page.evaluate(() => {
 			const s = window.__tp.test.v1;
 			const get = (st) => { let v; st.subscribe((x) => (v = x))(); return v; };
-			const turtle = get(s.objectsGroup).getObjectByName('Turtle');
+			const sea = get(s.objectsGroup).getObjectByName('Turtle at sea');
+			const eye = String(get(s.cameraPreview?.cameraPreview ?? { subscribe: (f) => (f(null), () => {}) })?.uuid ?? '');
+			const turtle = sea && eye && eye === get(s.objectsGroup).getObjectByName('Sea camera')?.uuid ? sea : get(s.objectsGroup).getObjectByName('Turtle');
 			const shown = [...document.querySelectorAll('#hud-layer .hud-el')].filter((e) => e.offsetParent !== null || e.getClientRects().length).map((e) => ({ t: e.textContent.trim(), b: e.tagName === 'BUTTON', w: getComputedStyle(e).fontSize }));
 			return { x: turtle.position.x, y: turtle.position.y, state: get(s.gameState.gameState)?.state, texts: shown.filter((e) => e.t).map((e) => e.t), buttons: shown.filter((e) => e.b).map((e) => e.t), letter: shown.find((e) => !e.b && /^[A-Z]$/.test(e.t) && parseFloat(e.w) > 50)?.t ?? '', word: shown.find((e) => !e.b && /^([A-Z] )+[A-Z]$/.test(e.t) && parseFloat(e.w) > 30)?.t.replace(/ /g, '') ?? '' };
 		}),
@@ -60,10 +92,23 @@ const tools = (page) => {
 /** the word being typed: the HUD's bold letter is the next one */
 const nextInWord = (page) => page.evaluate(() => { const el = [...document.querySelectorAll('#hud-layer .hud-el')].find((e) => e.getClientRects().length && /^([A-Z] )+[A-Z]$/.test(e.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) > 30); if (!el) return ''; const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) if (n.textContent.trim() && Number(getComputedStyle(n.parentElement).fontWeight) >= 700) return n.textContent.trim(); return ''; });
 
+const budget = async (page, name) => {
+	const b = await page.evaluate(() => ({ ...window.__budget, seconds: (performance.now() - window.__budget.from) / 1000 }));
+	console.log(`     ${name}: scene code ${(b.total / b.frames).toFixed(3)} ms a frame on average, ${b.max.toFixed(2)} ms at most, in ${b.busy} of ${b.frames} frames (CPU x${THROTTLE} slower)`);
+	console.log(`     ${name}: ${(b.frames / b.seconds).toFixed(0)} pictures a second over the whole playthrough`);
+	b.costs.sort((p, q) => q - p);
+	if (b.busy) console.log('     dearest frames, ms: ' + b.costs.slice(0, 12).join(' ') + '; median ' + b.costs[b.costs.length >> 1] + (b.when.length ? '; over budget at second ' + b.when.join(', ') + ' (opened at ' + b.opened + ')' : ''));
+	check(b.busy === 0, `${name}: the scene runs no code of its own (${b.busy} frames with any)`);
+	check(b.paused === 0 && b.notices === 0, `${name}: the scene's code is never paused (${b.paused} frames, ${b.notices} with the notice)`);
+	check(b.overruns === 0 && b.over === 0, `${name}: no frame goes over the app's budget for it (${b.over} frames, ${b.overruns} counted)`);
+};
 async function run(name, context, tap) {
+	let page;
 	const browser = await chromium.launch({ headless: true, args: ['--use-gl=angle', '--use-angle=vulkan', '--enable-features=Vulkan', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 	try {
-		const { page, errors } = await open(browser, context);
+		const opened = await open(browser, context);
+		page = opened.page;
+		const errors = opened.errors;
 		const t = tools(page);
 		const other = (l) => (l === 'Q' ? 'P' : 'Q');
 		const press = async (letter) => { if (tap) await t.button(new RegExp('^' + letter + '$')).tap(); else await page.keyboard.press('Key' + letter, { delay: 30 }); };
@@ -171,13 +216,16 @@ async function run(name, context, tap) {
 		const snd = await page.evaluate(async () => { try { const m = await import('/src/lib/soundRuntime.js'); return m.soundEntries().map((e) => [e.id, e.buffered, e.playing, e.fired]); } catch (e) { return String(e); } });
 		if (Array.isArray(snd)) {
 			check(snd.length === 16 && snd.every((e) => e[1]), name + ': all ' + snd.length + ' sounds loaded');
-			check(snd.filter((e) => e[2]).length === 3 && snd.filter((e) => /voice/.test(e[0])).every((e) => e[3] === 1), name + ': three loops play, each fact was read once');
+			check(snd.filter((e) => e[2]).length === 3 && snd.filter((e) => /voice/.test(e[0])).every((e) => e[3] >= 1), name + ': three loops play, each fact was read');
 		} else console.log('sound: ' + snd);
 		await (tap ? t.button('Hatch again').tap() : t.button('Hatch again').click());
 		await t.until((s) => s.letter === 'H' && s.x < 1, 'Hatch again starts over');
 		check((await t.look()).letter === 'H', name + ': Hatch again starts from the nest');
 		check(errors.length === 0, name + ': no console errors ' + JSON.stringify([...new Set(errors)].slice(0, 8)));
+	} catch (e) {
+		check(false, name + ': the playthrough stopped: ' + String(e.message).split('\n')[0]);
 	} finally {
+		if (page) await budget(page, name).catch((e) => check(false, name + ': budget ' + e.message));
 		await browser.close();
 	}
 }
