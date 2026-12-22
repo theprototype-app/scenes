@@ -300,6 +300,23 @@
 			"bytes": 6280,
 			"scene": "templates/motion-starter/scene.tpscene",
 			"thumb": "templates/motion-starter/thumb.webp"
+		},
+		{
+			"slug": "storm-at-sea",
+			"title": "Storm at sea",
+			"description": "A ship in heavy weather: lightning over a rolling sea, thunder that follows each flash, rain on a wet deck. Press Play, walk the deck and ring the bell to call lightning down on the mast. Change the storm in Configure Scene.",
+			"author": "theprototype",
+			"license": "CC0-1.0",
+			"tags": [
+				"storm",
+				"lightning",
+				"water",
+				"weather",
+				"showcase"
+			],
+			"bytes": 40868,
+			"scene": "templates/storm-at-sea/scene.tpscene",
+			"thumb": "templates/storm-at-sea/thumb.webp"
 		}
 	],
 	"examples": [
