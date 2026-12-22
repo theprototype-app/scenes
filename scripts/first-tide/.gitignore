@@ -1,0 +1,3 @@
+# made by audio.mjs; the voice files are kept (making them needs the speech model)
+audio/*
+!audio/voice-*.mp3
