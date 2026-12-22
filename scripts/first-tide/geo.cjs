@@ -106,16 +106,23 @@ const flipper = (len, wide, sweep) => () => {
 	const m = new Mesh();
 	m.grid(14, 16, (u, v) => {
 		const a = v * Math.PI * 2, w = wide * (0.55 + 0.75 * Math.sin(Math.PI * Math.min(1, u * 0.86 + 0.12))) * (1 - smooth(0.72, 1, u) * 0.92);
-		const cx = -sweep * u * u, th = 0.026 * (1 - u * 0.75);
+		const cx = -sweep * u * u, th = 0.034 * (1 - u * 0.7), droop = -0.055 * u * u;
 		const e = Math.cos(a);
 		const pale = smooth(0.62, 0.95, Math.abs(e));
 		const spots = noise(u * 9 + 3, e * 2.4 + 8) > 0.5 ? 1 : 0;
-		return [cx + e * w, Math.sin(a) * th, u * len, mixc(mixc(lin(0x39545b), lin(0x5f8280), spots * 0.6), lin(0xf0e6cf), pale)];
+		return [cx + e * w, Math.sin(a) * th + droop, u * len, mixc(mixc(lin(0x39545b), lin(0x5f8280), spots * 0.6), lin(0xf0e6cf), pale)];
 	});
 	return m;
 };
-G.flipperFront = flipper(0.36, 0.075, 0.17);
-G.flipperBack = flipper(0.2, 0.062, 0.1);
+G.flipperFront = flipper(0.35, 0.098, 0.15); // from the elbow out
+G.flipperBack = flipper(0.23, 0.088, 0.09);
+/** shoulder to elbow: short, thick and rounded */
+G.arm = () => new Mesh().grid(12, 16, (u, v) => {
+	const a = v * Math.PI * 2, r = Math.sqrt(Math.max(0, 1 - ((u - 0.5) * 2) ** 4)), e = Math.cos(a);
+	return [e * 0.072 * r, Math.sin(a) * 0.046 * r, -0.05 + u * 0.24, mixc(mixc(lin(0x39545b), lin(0x5f8280), noise(u * 5, e * 2 + 4) > 0.5 ? 0.6 : 0), lin(0xf0e6cf), smooth(0.8, 1, Math.abs(e)) * 0.6)];
+});
+/** a strip over the crawl; its shader presses the marks into it */
+G.tracks = () => new Mesh().grid(80, 12, (u, v) => { const [x, y, z] = sandAt(0.4 + u * 11.4, (v - 0.5) * 1.5); return [x, y, z, [1, 1, 1]]; });
 G.head = () => new Mesh().grid(20, 24, (u, v) => {
 	const t = u * Math.PI, a = v * Math.PI * 2;
 	const x = -Math.cos(t), r = Math.sin(t);
@@ -237,6 +244,7 @@ G.pebbles = () => {
 	for (let k = 0; k < 70; k++) {
 		const x = -1.5 + rnd() * 13, z = (0.75 + rnd() ** 1.6 * 7) * (rnd() < 0.5 ? -1 : 1), r = 0.03 + rnd() ** 3 * 0.14, a = rnd() * 6;
 		const c = mixc(lin(0x8c8580), lin(0xe8dccb), rnd());
+		if (x < 4 && z < 0) continue; // nothing right behind the nest, where it would sit on the egg's outline
 		const y = path(x) + smooth(0.7, 5, Math.abs(z)) * 0.12 * (1 - smooth(4, 12, x));
 		m.grid(7, 10, (u, v) => { const p = u * Math.PI, q = v * 6.283 + a, l = 1 + 0.25 * Math.sin(q * 2 + k); return [x + Math.sin(p) * Math.cos(q) * r * l, y + Math.cos(p) * r * 0.55, z + Math.sin(p) * Math.sin(q) * r * 0.85, c]; });
 	}

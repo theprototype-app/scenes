@@ -188,7 +188,7 @@ export default behaviour({
 	crawl() {
 		const s = this.state;
 		const x = Math.min(s.goal, s.tx + this.params.step);
-		this.moveTo(x, 0.55);
+		this.moveTo(x, 0.55, 0.12); // the camera keeps close, so a phone never loses the front flipper
 		s.hint = NONE;
 		if (x < s.goal - 0.01) return this.nextLetter();
 		s.cp = s.goal;
@@ -199,7 +199,7 @@ export default behaviour({
 		this.after(0.7, 'wadeIn');
 	},
 	wadeIn() {
-		this.moveTo(this.state.tx + 3.4, 2.6);
+		this.moveTo(this.state.tx + 3.4, 2.6, 0.1);
 		this.emit('dive');
 		this.after(1.9, 'under');
 	},
@@ -253,7 +253,7 @@ export default behaviour({
 		this.quiet();
 		if (s.phase === 'sea1') return this.after(1.6, 'fact', 'ocean', 'sea2');
 		s.phase = 'home';
-		this.moveTo(s.tx + 3, 5);
+		this.moveTo(s.tx + 3, 5, 0); // the camera keeps level, so the turtle is in frame beside the end card
 		this.after(1.8, 'finish');
 	},
 	finish() {
@@ -265,7 +265,7 @@ export default behaviour({
 	say(name) { this.emit(name); },
 
 	/** where the turtle is right now, then on to `x` (the motion script has the same easing) */
-	moveTo(x, seconds) {
+	moveTo(x, seconds, lag = 0.6) {
 		const s = this.state;
 		const t = this.clock();
 		const ease = (from, to, t0, dur) => {
@@ -274,7 +274,7 @@ export default behaviour({
 		};
 		const now = ease(s.fx, s.tx, s.t0, s.dur);
 		const cam = ease(s.cf, s.ct, s.c0, s.cd);
-		Object.assign(s, { fx: now, tx: x, t0: t, dur: seconds, cf: cam, ct: x, c0: t, cd: seconds + 1.1 });
+		Object.assign(s, { fx: now, tx: x, t0: t, dur: seconds, cf: cam, ct: x, c0: t, cd: seconds + lag });
 		const sea = s.stage === 2;
 		const whole = 1 + this.params.stretch * 2;
 		s.bar = sea ? 50 + 50 * clamp(x / (this.params.glide * this.params.words * 2), 0, 1) : 50 * clamp(x / whole, 0, 1);

@@ -102,6 +102,7 @@ async function run(name, context, tap) {
 				const from = s.x;
 				await press(s.letter);
 				await page.waitForTimeout(tap ? 260 : 160);
+				if (half && i === 4) await t.shot(name + '-3b-moving');
 				if (i === 1) { await page.waitForTimeout(700); const a = (await t.look()).x; check(a > from + 0.3, name + ': a right key moves it on (' + from.toFixed(2) + ' to ' + a.toFixed(2) + ')'); }
 				if (half && i === 5) {
 					await page.waitForTimeout(700);
@@ -165,7 +166,7 @@ async function run(name, context, tap) {
 		v = await t.until((s) => s.state === 'over', 'the end card');
 		await page.waitForTimeout(1200);
 		v = await t.look();
-		check(v.texts.some((x) => /PLACEHOLDER: charity link/.test(x)), name + ': the end card shows, with the marked place for a link');
+		check(v.texts.some((x) => /look up a sea turtle group near you/.test(x)), name + ': the end card shows, with no charity named');
 		await t.shot(name + '-10-end');
 		const snd = await page.evaluate(async () => { try { const m = await import('/src/lib/soundRuntime.js'); return m.soundEntries().map((e) => [e.id, e.buffered, e.playing, e.fired]); } catch (e) { return String(e); } });
 		if (Array.isArray(snd)) {

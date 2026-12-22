@@ -17,24 +17,33 @@ const shape = (name, geo, extra = {}) => { SHAPES[name] = geo; return { type: 'b
 
 // ---- shader documents: one GLSL expression each, on the shared clock (`a` = seconds)
 const WP = '(cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz)';
-const surface = (taps, speed = 1) => {
+const surface = (taps, speed = 1, knob = '') => {
 	const nodes = [{ id: 't', type: 'time', position: { x: 0, y: 0 }, data: { speed } }, { id: 's', type: 'surface', position: { x: 640, y: 80 }, data: {} }];
 	const edges = [];
 	Object.entries(taps).forEach(([tap, [type, expression]], i) => {
 		nodes.push({ id: tap, type: 'glsl', position: { x: 260, y: i * 170 }, data: { type, expression: expression.replace(/WP/g, WP) } });
 		edges.push({ id: 'e-t-' + tap, source: 't', sourceHandle: 'out', target: tap, targetHandle: 'a' }, { id: 'e-' + tap + '-s', source: tap, sourceHandle: 'out', target: 's', targetHandle: tap });
 	});
+	// a number the graph can write (`b` in the expressions): Set Shader Uniform
+	if (knob) {
+		nodes.push({ id: knob, type: 'float', position: { x: 0, y: 200 }, data: { value: 0 } });
+		for (const tap of Object.keys(taps)) edges.push({ id: 'e-' + knob + '-' + tap, source: knob, sourceHandle: 'out', target: tap, targetHandle: 'b' });
+	}
 	return { nodes, edges, domain: 'surface', backend: 'inject', changedAt: 0 };
 };
 const caustic = (s) => `pow(0.5 + 0.5 * sin(WP.x * ${s} + sin(WP.z * ${s} * 1.31 + a * 0.6) * 1.7 + a * 0.5) * cos(WP.z * ${s} * 0.9 - sin(WP.x * ${s} * 1.17 - a * 0.45) * 1.6), 4.0)`;
 /** metres behind the edge of the wave that is running up the sand now */
 const TIDE = '(WP.x - (10.9 - 1.0 * sin(a * 0.55) + 0.24 * sin(WP.z * 0.7) + 0.1 * sin(WP.z * 2.3 + a * 0.4)))';
+/** 0 on dry sand, 1 where the last waves reached */
+const WET = 'smoothstep(8.9, 10.6, WP.x + 0.35 * sin(WP.z * 0.7) + 0.15 * sin(WP.z * 2.1))';
 const D = '(normalize(WP - vec3(0.0, 1.0, 0.0)))';
+/** a row of pressed commas along the crawl, `off` metres from this line */
+const mark = (off, phase) => `exp(-95.0 * (${off}) * (${off})) * (0.5 + 0.5 * sin(WP.x * 13.2 + ${phase})) * (0.5 + 0.5 * sin(WP.x * 13.2 + ${phase}))`;
 const shaders = {
 	// first light: a warm band low over the sea (+x), night still overhead and behind
 	'Sky at first light': surface({
 		albedo: ['vec3', 'vec3(0.0)'],
-		emissive: ['vec3', `(mix(mix(vec3(0.95, 0.46, 0.24), vec3(0.42, 0.24, 0.36), smoothstep(0.0, 0.16, DD.y)), mix(vec3(0.11, 0.13, 0.31), vec3(0.006, 0.012, 0.055), smoothstep(0.2, 0.62, DD.y)), smoothstep(0.05, 0.34, DD.y)) * (0.42 + 0.58 * smoothstep(-0.9, 0.7, DD.x)) + vec3(0.9, 0.42, 0.16) * pow(max(0.0, dot(DD, normalize(vec3(1.0, 0.02, -0.16)))), 14.0) * 0.75 + vec3(0.42, 0.2, 0.16) * smoothstep(0.52, 0.8, 0.5 + 0.5 * sin(DD.z * 5.0 + sin(DD.y * 42.0 + DD.z * 7.0) * 0.9 + a * 0.008)) * smoothstep(0.03, 0.09, DD.y) * smoothstep(0.24, 0.12, DD.y) * smoothstep(-0.1, 0.9, DD.x))`.replace(/DD/g, D)]
+		emissive: ['vec3', `(mix(mix(vec3(0.72, 0.3, 0.17), vec3(0.36, 0.2, 0.33), smoothstep(0.0, 0.16, DD.y)), mix(vec3(0.11, 0.13, 0.31), vec3(0.006, 0.012, 0.055), smoothstep(0.2, 0.62, DD.y)), smoothstep(0.05, 0.34, DD.y)) * (0.3 + 0.7 * smoothstep(-0.8, 0.75, DD.x - DD.z * 0.35)) + vec3(0.5, 0.2, 0.05) * pow(max(0.0, dot(DD, normalize(vec3(0.84, 0.02, -0.54)))), 7.0) + vec3(0.2, 0.08, 0.06) * smoothstep(0.52, 0.8, 0.5 + 0.5 * sin(DD.z * 5.0 + sin(DD.y * 42.0 + DD.z * 7.0) * 0.9 + a * 0.008)) * smoothstep(0.03, 0.09, DD.y) * smoothstep(0.24, 0.12, DD.y) * smoothstep(-0.1, 0.9, DD.x))`.replace(/DD/g, D)]
 	}),
 	'Sea backdrop': surface({
 		albedo: ['vec3', 'vec3(0.0)'],
@@ -43,6 +52,17 @@ const shaders = {
 	'Sea surface': surface({ albedo: ['vec3', 'vec3(0.0)'], emissive: ['vec3', `mix(vec3(0.2, 0.62, 0.64), vec3(1.0, 0.97, 0.84), ${caustic('1.1')} * 0.85) * mix(1.0, 0.8, smoothstep(2.0, 15.0, abs(WP.z)))`] }),
 	Seabed: surface({ emissive: ['vec3', `vec3(0.1, 0.3, 0.3) * ${caustic('2.1')} + vec3(0.0, 0.035, 0.06)`] }),
 	'Sun shafts': surface({ albedo: ['vec3', 'vec3(0.0)'], emissive: ['vec3', 'vec3(0.75, 0.95, 0.85)'], opacity: ['float', '0.24 * vColor.r * smoothstep(-0.5, 6.0, WP.y) * (0.6 + 0.4 * sin(a * 0.4 + floor(WP.x * 0.42) * 2.1))'] }),
+	// wind ripples and a little glitter where it is dry; dark, smooth and shining where the sea has been
+	Sand: surface({
+		albedo: ['vec3', `vColor.rgb * mix(1.0 + 0.2 * sin(WP.x * 10.0 + sin(WP.z * 1.9) * 1.7 + sin(WP.z * 0.6 + WP.x * 0.8) * 2.2) * smoothstep(0.35, 1.1, abs(WP.z)) + 0.16 * (fract(sin(dot(floor(WP.xz * 70.0), vec2(12.99, 78.23))) * 43758.5) - 0.5), 1.05, ${WET}) * vec3(1.12, 1.16, 1.3)`],
+		roughness: ['float', `mix(0.95, 0.38, ${WET})`],
+		emissive: ['vec3', `vec3(0.46, 0.27, 0.27) * ${WET} * pow(1.0 - clamp(normalize(cameraPosition - WP).y, 0.0, 1.0), 3.0) * 0.55`]
+	}),
+	// the crawl: a comma each side for every stroke and a soft drag between, only where it has been
+	'Turtle tracks': surface({
+		albedo: ['vec3', 'vec3(0.13, 0.075, 0.075)'],
+		opacity: ['float', `0.9 * smoothstep(b - 0.15, b - 0.55, WP.x) * smoothstep(0.7, 1.1, WP.x) * (${mark('WP.z - 0.4 - 0.1 * sin(WP.x * 6.6)', '0.0')} + ${mark('WP.z + 0.4 + 0.1 * sin(WP.x * 6.6 + 3.14)', '3.14')} + 0.42 * exp(-34.0 * WP.z * WP.z))`]
+	}, 1, 'reach'),
 	// each wave: a bright broken line of foam, and behind it a thin film the sand shows through
 	Swash: surface({
 		albedo: ['vec3', `mix(vec3(0.34, 0.42, 0.55), vec3(1.0, 0.96, 0.92), exp(-3.0 * max(0.0, ${TIDE})))`],
@@ -51,6 +71,7 @@ const shaders = {
 };
 
 // ---- the turtle: seven parts, posed by the scripts
+const arm = (name, pos, mirror) => ({ type: 'group', name, pos, children: [shape(name + ' arm', 'arm', { roughness: 0.55, ...(mirror ? { rot: [0, PI, 0] } : {}) }), flip(name + ' hand', 'flipperFront', [0, 0, mirror ? -0.14 : 0.14], mirror)] });
 const flip = (name, geo, pos, mirror) => ({ type: 'group', name, pos, children: [shape(name + ' blade', geo, { roughness: 0.55, side: 'double', ...(mirror ? { scale: [1, 1, -1] } : {}) })] });
 const eye = (side) => [
 	{ type: 'sphere', name: 'Eye ' + side, r: 0.031, pos: [0.055, 0.03, side * 0.079], color: 0x0b1216, roughness: 0.12 },
@@ -61,8 +82,8 @@ const turtle = {
 	children: [
 		shape('Shell', 'shell', { roughness: 0.42 }),
 		{ type: 'group', name: 'Turtle head', pos: [0.4, 0.035, 0], children: [shape('Head', 'head', { roughness: 0.5 }), { type: 'capsule', name: 'Neck', r: 0.062, h: 0.12, pos: [-0.1, -0.02, 0], rot: [0, 0, PI / 2 - 0.2], color: 0xb9b49c, roughness: 0.7 }, ...eye(1), ...eye(-1)] },
-		flip('Flipper front left', 'flipperFront', [0.2, -0.005, -0.2], true),
-		flip('Flipper front right', 'flipperFront', [0.2, -0.005, 0.2], false),
+		arm('Flipper front left', [0.2, -0.005, -0.2], true),
+		arm('Flipper front right', [0.2, -0.005, 0.2], false),
 		flip('Flipper back left', 'flipperBack', [-0.25, -0.02, -0.14], true),
 		flip('Flipper back right', 'flipperBack', [-0.25, -0.02, 0.14], false)
 	]
@@ -76,14 +97,15 @@ const objects = [
 	// ---- the beach at first light
 	shape('Sand', 'sand', { roughness: 0.96 }),
 	{ ...shape('Swash', 'swash', { roughness: 0.25, opacity: 0.9, shadow: false }), pos: [0, 0.014, 0] },
+	{ ...shape('Turtle tracks', 'tracks', { roughness: 1, opacity: 0.9, shadow: false }), pos: [0, 0.006, 0] },
 	shape('Beach grass', 'grass', { side: 'double', shadow: false }),
 	shape('Pebbles', 'pebbles', { roughness: 0.7 }),
 	shape('Sky at first light', 'sky', { side: 'double', shadow: false }),
 	{ ...shape('Stars', 'stars', { emissive: 0xffffff, emissiveIntensity: 1.6, side: 'double', shadow: false }) },
 	{ type: 'sphere', name: 'Moon', r: 3.4, pos: [70, 47, -62], color: 0xfff3dc, emissive: 0xffe9c4, emissiveIntensity: 1.15, shadow: false },
 	{ type: 'box', name: 'Sea', size: [130, 6, 190], pos: [73.5, -4, 0], color: 0x1c4a63, shadow: false, water: { preset: 'ocean', shape: 'plane', waves: { amplitude: 0.1, wavelength: 9, speed: 0.6 }, look: { shallowColor: '#5f9fae', deepColor: '#0b2440', clarity: 3, foam: 0.35 } } },
-	{ type: 'cylinder', name: 'Driftwood', r: 0.09, r2: 0.13, h: 2.6, pos: [6.4, -0.3, -4.4], rot: [PI / 2, 0.15, 0.5], color: 0x9a8a78, roughness: 0.95 },
-	{ type: 'cylinder', name: 'Driftwood branch', r: 0.03, r2: 0.05, h: 0.8, pos: [6.6, -0.08, -4.1], rot: [0.7, 0, -0.5], color: 0x9a8a78, roughness: 0.95 },
+	{ type: 'cylinder', name: 'Driftwood', r: 0.09, r2: 0.13, h: 2.6, pos: [5.6, -0.28, -4.6], rot: [0.12, 0.5, PI / 2 - 0.08], color: 0x9a8a78, roughness: 0.95 },
+	{ type: 'cylinder', name: 'Driftwood branch', r: 0.03, r2: 0.05, h: 0.8, pos: [6.1, -0.12, -4.75], rot: [-0.5, 0, -0.7], color: 0x9a8a78, roughness: 0.95 },
 	{ type: 'dodecahedron', name: 'Rock one', r: 0.85, scale: [1.3, 0.8, 1], pos: [9.4, -0.75, 5.2], rot: [0.2, 0.5, 0.1], color: 0x6c6a72, flatShading: true, roughness: 0.9 },
 	{ type: 'dodecahedron', name: 'Rock two', r: 0.5, scale: [1.2, 0.8, 1], pos: [10.5, -0.9, 4.1], rot: [0.6, 0.1, 0.4], color: 0x77747a, flatShading: true, roughness: 0.9 },
 	{ type: 'dodecahedron', name: 'Rock three', r: 1.1, scale: [1.2, 0.7, 1.1], pos: [11.3, -1.05, -7.2], rot: [0.2, 1.5, 0.3], color: 0x65636c, flatShading: true, roughness: 0.9 },
@@ -169,6 +191,7 @@ const pose = (id, name, target, code, fromMotion, fromRules, y) => {
 };
 pose('pTurtle', 'Turtle', 'Turtle', `const { x, out, no, stage } = inputs;
 if (stage < 1.5) {
+	object.visible = out > 0;
 	const g = x * 6.6;
 	object.position.set(x, (x < 1 ? 0 : -0.088 * (x - 1)) + 0.075 - (1 - out) * 0.06 + Math.abs(Math.sin(g)) * 0.03 + Math.sin(out * Math.PI) * 0.2, 0);
 	object.rotation.set(Math.sin(g) * 0.06, Math.sin(g) * 0.1 + no, (x > 1 ? -0.088 : 0) + Math.sin(out * Math.PI) * 0.5);
@@ -180,15 +203,24 @@ if (stage < 1.5) {
 	object.scale.setScalar(1);
 }`, ['x', 'out', 'no'], ['stage'], 0);
 pose('pHead', 'Head', 'Turtle head', `const { x, no, out, stage } = inputs;
-object.rotation.set(0, no * 1.6 + Math.sin(time * 0.7) * 0.09, Math.sin(time * 1.1) * 0.05 + (stage < 1.5 ? 0.12 : 0.02));
-object.position.x = base.pos[0] - (1 - out) * (stage < 1.5 ? 0.1 : 0);`, ['x', 'no', 'out'], ['stage'], 150);
+// on the sand the head is up, and now and then it looks round at you
+const land = stage < 1.5 ? out : 0, glance = Math.max(0, Math.sin(time * 0.5)) ** 2;
+object.rotation.set(0, no * 1.6 + Math.sin(time * 0.7) * 0.09 - land * (0.3 + glance * 0.45), Math.sin(time * 1.1) * 0.05 + (stage < 1.5 ? 0.16 : 0.02));
+object.position.x = base.pos[0] + land * 0.035 - (1 - out) * (stage < 1.5 ? 0.1 : 0);
+object.position.y = base.pos[1] + land * 0.075;`, ['x', 'no', 'out'], ['stage'], 150);
 const flipCode = (side, front) => `const { x, stage } = inputs;
 const crawl = Math.sin(x * 6.6 + ${front === side > 0 ? 0 : PI.toFixed(4)});
 const swim = Math.sin(x * 2.6 + time * 1.5${front ? '' : ' + 1.2'});
-if (stage < 1.5) object.rotation.set(${side} * (0.16 - Math.max(0, crawl) * 0.4), ${side} * (${front ? 0.45 : -0.35} + crawl * ${front ? 0.62 : 0.4}), 0);
+const rest = Math.sin(time * 1.2 + ${side}) * 0.04;
+if (stage < 1.5) object.rotation.set(${side} * (${front ? 0.02 : 0.1} + rest - Math.max(0, crawl) * 0.42), ${side} * (${front ? 0.5 : -0.45} + crawl * ${front ? 0.6 : 0.45}), ${front ? 0.3 : 0.4});
 else object.rotation.set(${side} * (0.12 + swim * ${front ? 0.72 : 0.22}), ${side} * (${front ? 0.28 : -0.7} + swim * ${front ? -0.3 : 0.12}), ${front ? 'swim * 0.18' : '0'});`;
 [['front left', -1, true], ['front right', 1, true], ['back left', -1, false], ['back right', 1, false]].forEach(([n, side, front], i) =>
 	pose('pFlip' + i, 'Flipper ' + n, 'Flipper ' + n, flipCode(side, front), ['x'], ['stage'], 300 + i * 150));
+// the hand bends after the arm: pressed down and back on the push, trailing on the way forward
+[['front left', -1], ['front right', 1]].forEach(([n, side], i) => pose('pHand' + i, 'Hand ' + n, 'Flipper ' + n + ' hand', `const { x, stage } = inputs;
+const crawl = Math.sin(x * 6.6 - 0.9 + ${side > 0 ? 0 : PI.toFixed(4)}), swim = Math.sin(x * 2.6 + time * 1.5 - 0.8);
+if (stage < 1.5) object.rotation.set(${side} * (0.2 - Math.max(0, crawl) * 0.5), ${side} * (-0.35 + crawl * 0.4), 0.18 + crawl * 0.25);
+else object.rotation.set(${side} * swim * 0.5, ${side} * -0.18, swim * 0.2);`, ['x'], ['stage'], 2700 + i * 150));
 pose('pEggTop', 'Egg, top half', 'Hatching egg top', `const { cracks, crackAt, hatched } = inputs;
 const d = time - crackAt, k = crackAt > 0 && d < 1.2 ? Math.sin(d * 34) * Math.exp(-d * 5) : 0;
 const breathe = Math.sin(time * 1.7) * 0.012;
@@ -209,16 +241,16 @@ pose('pCamera', 'Camera', 'Game camera', `const { cam, stage, near, hatched, tal
 const S = (p) => { const k = clamp(p, 0, 1); return k * k * (3 - 2 * k); };
 let p, q;
 if (stage < 1.5) {
-	// from low beside the nest to a walk behind the turtle, looking out to the light over the sea
+	// from the nest to a walk beside the turtle: its face in view, the light over the sea ahead of it
 	const b = hatched > 0 ? S((time - hatched - 1.2) / 4.5) : 0, y = cam < 1 ? 0 : -0.088 * (cam - 1);
 	const s = Math.sin(time * 0.25) * 0.05, n = near > 0 ? S((time - near) / 2.6) : 0;
-	p = [lerp(lerp(-3.5, -1.7, n), cam - 1.95, b), lerp(lerp(0.78, 0.92, n), y + 0.86, b) + s * 0.4, lerp(lerp(1.9, 1.3, n), 1.0, b) + s];
-	q = [lerp(lerp(0.6, 0.2, n), cam + 1.7, b), lerp(lerp(0.38, -0.2, n), y - 0.36, b), lerp(lerp(-0.5, -0.1, n), -0.55, b)];
+	p = [lerp(lerp(-2.7, -1.7, n), cam - 2.05, b), lerp(lerp(0.8, 0.8, n), y + 0.84, b) + s * 0.4, lerp(lerp(2.9, 2.3, n), 2.95, b) + s];
+	q = [lerp(lerp(0.3, 0.05, n), cam + 0.18, b), lerp(lerp(0.4, -0.2, n), y - 0.03, b), lerp(lerp(-0.3, 0, n), 0, b)];
 } else {
 	// at the end it looks lower, so the turtle swims on above the card
 	const s = Math.sin(time * 0.3) * 0.08, e = talk === 4 ? S((time - talkAt) / 3) : 0;
-	p = [${SX} + cam + 0.55, 2.95 + s, 3.3 + e * 0.9];
-	q = [${SX} + cam + 0.12, 2.42 + s * 0.5 - e * 0.95, 0];
+	p = [${SX} + cam + 0.4, 2.97 + s, 3.6 + e * 0.6];
+	q = [${SX} + cam + 0.03, 2.42 + s * 0.5 - e * 1.42, 0];
 }
 const dx = q[0] - p[0], dy = q[1] - p[1], dz = q[2] - p[2];
 const h = Math.atan2(-dx, -dz) / 2, v = Math.atan2(dy, Math.hypot(dx, dz)) / 2;
@@ -229,6 +261,12 @@ for (const [i, name] of ['Sea backdrop', 'Sea surface', 'Bubbles'].entries())
 	pose('pAlong' + i, name + ' goes along', name, i === 2 ? `object.position.x = ${SX} + Math.round(inputs.cam / 4) * 4;\nobject.position.y = Math.sin(time * 0.35) * 0.5;` : `object.position.x = ${SX} + inputs.cam;`, ['cam'], [], 1350 + i * 150);
 pose('pFish', 'Fish pass by', 'Fish', `const t = (time * 0.42 + inputs.cam * 0.55) % 24;\nobject.position.set(${SX} + inputs.cam + 11 - t, 3.5 + Math.sin(time * 0.4) * 0.35, -3.6 + Math.sin(time * 0.23) * 0.7);\nobject.rotation.set(0, Math.PI + Math.sin(time * 1.1) * 0.06, 0);`, ['cam'], [], 1800);
 for (let i = 1; i <= 5; i++) pose('pKelp' + i, 'Kelp sways', 'Kelp ' + i, `object.rotation.z = Math.sin(time * 0.5 + ${i * 1.7}) * 0.09;\nobject.rotation.x = Math.cos(time * 0.37 + ${i}) * 0.05;`, [], [], 1950 + i * 150);
+
+// the tracks end where the turtle is
+N('reach', 'setuniform', 'Tracks reach the turtle', 1100, 2600, { uniform: 'u_reach_value', value: 0 });
+E('motion', 'reach', 'value', 'x');
+N('o-reach', 'objectselector', 'Turtle tracks', 1360, 2600, { selected: 'Turtle tracks' });
+E('reach', 'o-reach');
 
 // ---- sound: every clip sits on the camera, so distance never changes it
 S('mix', 'The mix', `// how loud each sound is right now; the music steps back while a fact is read
@@ -260,7 +298,7 @@ N('flashWait', 'delay', 'As the turtle goes under', 420, -260, { seconds: 1.8 })
 E('rules', 'flashWait', 'trigger', 'dive'); E('flashWait', 'flash', 'trigger');
 
 T('n-read', 'First Tide: read me first', 'Type the letters to take a hatchling from the nest to the open sea. **First Tide rules** is the whole game: letters, words, checkpoints, facts. The keys on the left go into it; its outputs write the HUD, move the turtle and play the sounds. Words, step and slide sizes are its params.', -60, -300, { w: 340, h: 200, color: 'blue' });
-T('n-link', 'The charity link', 'The end card has a marked place, **PLACEHOLDER: charity link goes here** (HUD element `donate-place`). A HUD button cannot open a web page yet, so put the address there as text, or use Send to Page when the game is embedded.', 340, -300, { w: 340, h: 170, color: 'pink' });
+T('n-link', 'The charity link', 'The end card keeps a place for a charity link: the HUD elements `donate-place` and `donate-text`, which now say to look up a sea turtle group near you. A HUD button cannot open a web page yet, so put the address there as text, or use Send to Page when the game is embedded.', 340, -300, { w: 340, h: 170, color: 'pink' });
 
 // the graph opens as a few cards round the rules; double-click a group to see inside
 const main = done();
@@ -270,7 +308,7 @@ G('g-buttons', 'Buttons and switches', pick(/^b(Start|Again|Cont|Tap|Sw)/), -420
 G('g-game', 'Start, end and camera', pick(/^(gPlaying|gOver|arrive|arriveMe|look|cam-.*)$/), -420, 360);
 G('g-words', 'HUD: words', pick(/^w-/), 480, -40);
 G('g-shows', 'HUD: what is shown', pick(/^v-/), 480, 160);
-G('g-motion', 'Motion', pick(/^(motion|p[A-Z].*|o-.*)$/), 480, 360);
+G('g-motion', 'Motion', pick(/^(motion|p[A-Z].*|o-.*|reach)$/), 480, 360);
 G('g-sound', 'Sound', pick(/^(mix|ears|s-.*|flash|flashWait)$/), 480, 560);
 
 // ---- the HUD: all of it fits a phone held upright (390 px)
@@ -299,13 +337,13 @@ const screens = [
 			button('sw-tap', 'bottom-center', 0, 20, 116, 36, 'Tap letters: on', { ...quiet, size: 12 }),
 			text('place', 'top-center', 0, 58, 340, 24, '', { size: 14, weight: '500', color: '#fbeedb' }),
 			{ id: 'progress', kind: 'bar', anchor: 'top-center', x: 0, y: 86, w: 240, h: 7, z: 2, label: '', min: 0, max: 100, value: 0, style: { color: GLOW, bg: 'rgba(12, 24, 44, 0.5)', radius: 4 } },
-			panel('key-card', 'bottom-center', 0, 196, 116, 116, { radius: 26 }),
-			text('letter', 'bottom-center', 0, 214, 116, 84, '', { size: 66, weight: '700', color: '#fff4e0' }),
-			text('coming', 'bottom-center', 0, 201, 116, 18, '', { size: 13, weight: '500', color: '#9fb3c8' }),
-			panel('word-card', 'bottom-center', 0, 208, 340, 92, { radius: 26 }),
-			{ id: 'word', kind: 'richtext', anchor: 'bottom-center', x: 0, y: 226, w: 340, h: 60, z: 2, label: '', style: { size: 42, weight: '600', color: '#fff4e0', align: 'center' } },
-			text('hint', 'bottom-center', 0, 164, 350, 24, '', { size: 15, color: '#fbeedb' }),
-			...['A', 'B', 'C', 'D'].map((l, i) => button('tap' + l, 'bottom-center', -132 + i * 88, 72, 80, 80, '', TAP)),
+			panel('key-card', 'bottom-center', 0, 176, 116, 106, { radius: 26 }),
+			text('letter', 'bottom-center', 0, 196, 116, 78, '', { size: 62, weight: '700', color: '#fff4e0' }),
+			text('coming', 'bottom-center', 0, 180, 116, 18, '', { size: 13, weight: '500', color: '#9fb3c8' }),
+			panel('word-card', 'bottom-center', 0, 180, 340, 92, { radius: 26 }),
+			{ id: 'word', kind: 'richtext', anchor: 'bottom-center', x: 0, y: 198, w: 340, h: 60, z: 2, label: '', style: { size: 42, weight: '600', color: '#fff4e0', align: 'center' } },
+			text('hint', 'bottom-center', 0, 149, 350, 24, '', { size: 15, color: '#fbeedb' }),
+			...['A', 'B', 'C', 'D'].map((l, i) => button('tap' + l, 'bottom-center', -132 + i * 88, 66, 80, 78, '', TAP)),
 			button('sw-voice', 'bottom-center', -112, 20, 100, 36, 'Voice: on', quiet),
 			button('sw-music', 'bottom-center', 112, 20, 100, 36, 'Music: on', quiet),
 			panel('fact-card', 'bottom-center', 0, 66, 356, 256),
@@ -323,8 +361,10 @@ const screens = [
 			text('end-source', 'bottom-center', 0, 316, 320, 18, 'Source: ' + facts.home.source, { size: 12, color: '#9fb3c8' }),
 			text('help-title', 'bottom-center', 0, 270, 320, 28, 'Help save real turtles', { size: 19, weight: '600' }),
 			text('help-text', 'bottom-center', 0, 206, 316, 60, 'On a nesting beach: turn off or shield lights, fill in holes, flatten sandcastles and keep your distance.', { size: 14, color: SOFT }, { wrap: true }),
+			// THE PLACE FOR A LINK: these two elements. Once a charity is chosen, put its name and address in
+			// donate-text (or a button here when the app can open a web page). The game itself takes no money.
 			panel('donate-place', 'bottom-center', 0, 138, 316, 58, { bg: 'rgba(240, 180, 108, 0.12)', border: '#f0b46c', radius: 14 }),
-			text('donate-text', 'bottom-center', 0, 140, 296, 54, 'PLACEHOLDER: charity link goes here. This game takes no money.', { size: 14, color: GLOW }, { wrap: true }),
+			text('donate-text', 'bottom-center', 0, 140, 296, 54, 'To do more, look up a sea turtle group near you. This game takes no money.', { size: 14, color: GLOW }, { wrap: true }),
 			button('again-btn', 'bottom-center', 0, 74, 220, 50, 'Hatch again'),
 			text('end-facts', 'bottom-center', 0, 26, 330, 38, 'Facts: fisheries.noaa.gov/species/green-turtle and /loggerhead-turtle', { size: 12, color: '#9fb3c8' }, { wrap: true })
 		]
@@ -349,15 +389,15 @@ module.exports = {
 			preset: 'custom', base: 'sunset', exposure: 1.05,
 			background: { top: '#0c1838', bottom: '#f0a582' },
 			fog: { color: '#c08a86', near: 26, far: 150 },
-			sun: { color: '#ffc793', intensity: 2.7, dir: [0.62, 0.42, 0.62] },
-			hemi: { sky: '#8fa4ea', ground: '#6a4c4c', intensity: 1.25 }
+			sun: { color: '#ffc999', intensity: 3.3, dir: [0.82, 0.32, 0.3] },
+			hemi: { sky: '#6f8cf0', ground: '#5a3f4a', intensity: 0.95 }
 		},
 		physics: { ground: { enabled: false }, play: { interaction: 'off', walker: false, simOnPlay: false, cursor: 'free', banner: { mode: 'hide' } } },
 		post: {
 			enabled: true, changedAt: 0,
 			effects: [
 				{ id: 'tone', kind: 'tonemapping', enabled: true, params: { mode: 'AGX' } },
-				{ id: 'bloom', kind: 'bloom', enabled: true, params: { intensity: 0.55, luminanceThreshold: 0.8 } },
+				{ id: 'bloom', kind: 'bloom', enabled: true, params: { intensity: 0.55, luminanceThreshold: 0.95 } },
 				{ id: 'aa', kind: 'smaa', enabled: true, params: {} }
 			]
 		},
