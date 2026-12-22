@@ -1,0 +1,26 @@
+{
+	"sand": {
+		"title": "Warm sand",
+		"text": "Sea turtle eggs rest in warm sand for about two months. Cooler sand makes males. Warmer sand makes females.",
+		"source": "NOAA Fisheries, Loggerhead Turtle",
+		"url": "https://www.fisheries.noaa.gov/species/loggerhead-turtle"
+	},
+	"light": {
+		"title": "Finding the sea",
+		"text": "A hatchling crawls away from the dark dunes and towards the brightest horizon. On a natural beach, that is the sky over the sea. Lights on the shore can lead it the wrong way.",
+		"source": "NOAA Fisheries, Green Turtle",
+		"url": "https://www.fisheries.noaa.gov/species/green-turtle"
+	},
+	"ocean": {
+		"title": "The open ocean years",
+		"text": "Young green turtles swim offshore and live for several years in the open ocean. They feed among drifting seaweed before they move to shallow coasts.",
+		"source": "NOAA Fisheries, Green Turtle",
+		"url": "https://www.fisheries.noaa.gov/species/green-turtle"
+	},
+	"home": {
+		"title": "You made it to open water",
+		"text": "Decades from now, a grown female comes back to nest on a beach in the same general area where she hatched.",
+		"source": "NOAA Fisheries, Green Turtle",
+		"url": "https://www.fisheries.noaa.gov/species/green-turtle"
+	}
+}

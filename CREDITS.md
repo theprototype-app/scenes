@@ -15,3 +15,9 @@ SHA-256 of the embedded files (each file in the zip is named by its hash):
 - `9252d50bfb85edb17d6073c4a7806e10cdb9de56d3dbfc93a4b9727146d2df6d`
 
 A scene that adds a third-party file adds its row here.
+
+`games/first-tide` has no third-party sound. Its waves, music and effects are
+synthesised by `scripts/first-tide/audio.mjs`. Its four spoken facts are speech made
+offline with the Kokoro-82M model (Apache 2.0, voice `af_heart`,
+<https://huggingface.co/hexgrad/Kokoro-82M>) by `scripts/first-tide/voice.mjs`. The facts
+and the pages they come from are in `scripts/first-tide/facts.json`.

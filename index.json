@@ -661,6 +661,22 @@
 			"bytes": 232066,
 			"scene": "games/race/scene.tpscene",
 			"thumb": "games/race/thumb.webp"
+		},
+		{
+			"slug": "first-tide",
+			"title": "First Tide",
+			"description": "A calm typing game. Type the right letters and a baby turtle hatches, crawls down the beach at first light and swims out to the open sea; a wrong key only lets it slide back a little. True facts on the way, read aloud. No timer. On a phone, tap the letters.",
+			"author": "theprototype",
+			"license": "CC0-1.0",
+			"tags": [
+				"typing",
+				"calm",
+				"learning",
+				"touch"
+			],
+			"bytes": 2868501,
+			"scene": "games/first-tide/scene.tpscene",
+			"thumb": "games/first-tide/thumb.webp"
 		}
 	],
 	"contests": [
