@@ -3,7 +3,8 @@
 const path = require('path');
 const core = path.resolve(process.env.CORE_REPO || path.join(__dirname, '../../../core'));
 const { graphBuilder } = require(path.join(core, 'scripts/templates/_builders.cjs'));
-const { LETTERS, rulesSource } = require('./gen-rules.cjs');
+const THREE = require(path.join(core, 'node_modules/three'));
+const { LETTERS, EASY, SEA_ONE, SEA_TWO, STEP, SLIP, NEST, BEACH, WORDS, GLIDE, language, dice, code } = require('./logic.cjs');
 const facts = require('./facts.json');
 
 const PI = Math.PI;
@@ -71,22 +72,32 @@ const shaders = {
 };
 
 // ---- the turtle: seven parts, posed by the scripts
-const arm = (name, pos, mirror) => ({ type: 'group', name, pos, children: [shape(name + ' arm', 'arm', { roughness: 0.55, ...(mirror ? { rot: [0, PI, 0] } : {}) }), flip(name + ' hand', 'flipperFront', [0, 0, mirror ? -0.14 : 0.14], mirror)] });
+const arm = (name, pos, mirror) => ({ type: 'group', name, pos, children: [shape(name + ' arm', 'arm', { roughness: 0.55, ...(mirror ? { rot: [0, PI, 0] } : {}) }), { ...flip(name + ' hand', 'flipperFront', [0, 0, mirror ? -0.14 : 0.14], mirror), rot: [mirror ? -0.2 : 0.2, mirror ? 0.35 : -0.35, 0.18] }] });
 const flip = (name, geo, pos, mirror) => ({ type: 'group', name, pos, children: [shape(name + ' blade', geo, { roughness: 0.55, side: 'double', ...(mirror ? { scale: [1, 1, -1] } : {}) })] });
 const eye = (side) => [
 	{ type: 'sphere', name: 'Eye ' + side, r: 0.031, pos: [0.055, 0.03, side * 0.079], color: 0x0b1216, roughness: 0.12 },
 	{ type: 'sphere', name: 'Eye light ' + side, r: 0.0095, pos: [0.074, 0.045, side * 0.101], color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 1.2, shadow: false }
 ];
-const turtle = {
-	type: 'group', name: 'Turtle', pos: [0, 0.06, 0],
-	children: [
-		shape('Shell', 'shell', { roughness: 0.42 }),
-		{ type: 'group', name: 'Turtle head', pos: [0.4, 0.035, 0], children: [shape('Head', 'head', { roughness: 0.5 }), { type: 'capsule', name: 'Neck', r: 0.062, h: 0.12, pos: [-0.1, -0.02, 0], rot: [0, 0, PI / 2 - 0.2], color: 0xb9b49c, roughness: 0.7 }, ...eye(1), ...eye(-1)] },
-		arm('Flipper front left', [0.2, -0.005, -0.2], true),
-		arm('Flipper front right', [0.2, -0.005, 0.2], false),
-		flip('Flipper back left', 'flipperBack', [-0.25, -0.02, -0.14], true),
-		flip('Flipper back right', 'flipperBack', [-0.25, -0.02, 0.14], false)
-	]
+/** the whole animal; there are two, one on the sand and one in the sea, so neither has to change its act */
+const turtle = (tag, extra, head, front, back) => {
+	const named = (o) => (SHAPES[o.name] && (SHAPES[o.name + tag] = SHAPES[o.name]), { ...o, name: o.name + tag, ...(o.children ? { children: o.children.map(named) } : {}) });
+	const all = named({
+		type: 'group', name: 'Turtle', children: [
+			shape('Shell', 'shell', { roughness: 0.42 }),
+			{ type: 'group', name: 'Turtle head', ...head, children: [shape('Head', 'head', { roughness: 0.5 }), { type: 'capsule', name: 'Neck', r: 0.062, h: 0.12, pos: [-0.1, -0.02, 0], rot: [0, 0, PI / 2 - 0.2], color: 0xb9b49c, roughness: 0.7 }, ...eye(1), ...eye(-1)] },
+			{ ...arm('Flipper front left', [0.2, -0.005, -0.2], true), rot: front.map((v, i) => (i < 2 ? -v : v)) },
+			{ ...arm('Flipper front right', [0.2, -0.005, 0.2], false), rot: front },
+			{ ...flip('Flipper back left', 'flipperBack', [-0.25, -0.02, -0.14], true), rot: back.map((v, i) => (i < 2 ? -v : v)) },
+			{ ...flip('Flipper back right', 'flipperBack', [-0.25, -0.02, 0.14], false), rot: back }
+		]
+	});
+	return { ...all, ...extra };
+};
+/** a view: where a camera (or a place it goes to) stands and looks */
+const view = (pos, to) => {
+	const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(new THREE.Vector3(...pos), new THREE.Vector3(...to), new THREE.Vector3(0, 1, 0)));
+	const e = new THREE.Euler().setFromQuaternion(q);
+	return { pos, rot: [e.x, e.y, e.z] };
 };
 
 const whole = (i, x, z, y, r) => ({ type: 'sphere', name: 'Egg ' + i, r: 0.2, scale: [1, 1.08, 1], pos: [x, y, z], rot: [r, 0, r * 0.7], color: 0xf1e7d6, roughness: 0.62 });
@@ -113,8 +124,9 @@ const objects = [
 	whole(1, -0.34, -0.36, -0.14, 0.3), whole(2, -0.5, 0.12, -0.15, -0.4), whole(3, -0.16, 0.44, -0.17, 0.6), whole(4, 0.24, -0.46, -0.18, -0.2), whole(5, 0.36, 0.36, -0.2, 0.9),
 	{ ...shape('Hatching egg top', 'eggTop', { side: 'double', roughness: 0.6 }), pos: [0, 0.09, 0] },
 	{ ...shape('Hatching egg', 'eggLow', { side: 'double', roughness: 0.6 }), pos: [0, 0.09, 0] },
-	turtle,
+	turtle('', { pos: [0, 0.015, 0], scale: 0.5 }, { pos: [0.435, 0.11, 0], rot: [0, -0.36, 0.16] }, [0.02, 0.5, 0.3], [0.1, -0.45, 0.4]),
 	// ---- under the surface
+	turtle(' at sea', { pos: [SX, 2.75, 0], rot: [0.14, 0, 0.05] }, { pos: [0.4, 0.035, 0], rot: [0, 0, 0.02] }, [0.12, 0.28, 0], [0.12, -0.7, 0]),
 	{ ...shape('Seabed', 'seabed', { shadow: false }), pos: [SX, 0, 0] },
 	{ type: 'plane', name: 'Sea backdrop', size: [90, 34], pos: [SX, 5, -16.5], color: 0x0a2c44, shadow: false },
 	{ type: 'plane', name: 'Sea surface', size: [90, 34], pos: [SX, SURF, 0], rot: [PI / 2, 0, 0], color: 0x3f9aa0, side: 'double', shadow: false },
@@ -127,195 +139,318 @@ const objects = [
 	{ ...shape('Fish', 'fish', { roughness: 0.35, side: 'double', shadow: false }), pos: [SX, 3, -3] },
 	{ ...shape('Drifting seaweed', 'weed', { side: 'double', roughness: 0.6, shadow: false }), pos: [SX + 17.5, SURF - 0.7, -4.6], scale: 1.9 },
 	{ ...shape('Drifting seaweed two', 'weed', { side: 'double', roughness: 0.6, shadow: false }), pos: [SX + 25.8, SURF - 0.7, -4.2], scale: 2.1, rot: [0, 2, 0] },
-	{ type: 'camera', name: 'Game camera', pos: [-1.6, 1.05, 1.5], lookAt: [0.15, 0.1, 0], fov: 46 }
+	// ---- cameras. The beach camera starts at the menu's view, goes in to the nest, then walks beside the
+	// turtle; the two places it goes to are empties, the second one carried along by a dolly
+	{ type: 'camera', name: 'Game camera', pos: [-2.7, 0.8, 2.9], lookAt: [0.3, 0.4, -0.3], fov: 46 },
+	{ type: 'empty', name: 'Nest view', ...view([-1.7, 0.8, 2.3], [0.05, -0.2, 0]) },
+	{ type: 'group', name: 'Camera dolly', pos: [0, 0, 0], children: [{ type: 'empty', name: 'Walk view', ...view([-2.05, 0.84, 2.95], [0.18, -0.03, 0]) }] },
+	{ type: 'camera', name: 'Sea camera', pos: [SX + 0.4, 2.97, 3.6], lookAt: [SX + 0.03, 2.42, 0], fov: 46 }
 ];
 
 // ---- the Main graph
-const { N, E, B, T, S, G, done } = graphBuilder();
-const num = (...names) => names.map((name) => ({ name, type: 'number', value: 0 }));
-B('rules', 'First Tide rules', rulesSource(), 0, 0);
+const builder = graphBuilder();
+const { N, E, T, G } = builder;
+const say_ = language(builder);
+const { wire, M, C, B, any, every, sum, pick, V, set, when, table, say, count, later, vars } = say_;
 
-// keys, taps and buttons in
-LETTERS.forEach((l, i) => {
-	// a short pulse, so a double letter (KEEP) typed fast is two presses
-	N('key' + l, 'keypress', 'Key ' + l, -760 + (i % 3) * 170, i * 60, { code: 'Key' + l, edge: 'down', pulse: 0.06, action: 'Type ' + l });
-	E('key' + l, 'rules', 'k' + l);
-});
-const press = (id, element, inputs) => { N(id, 'hudbutton', 'Button ' + element, -1000, 0, { element }); for (const i of inputs) E(id, 'rules', i); };
-press('bStart', 'start-btn', ['begin']);
-press('bAgain', 'again-btn', ['begin']);
-press('bCont', 'cont-btn', ['cont']);
-['A', 'B', 'C', 'D'].forEach((l) => press('bTap' + l, 'tap' + l, ['tap' + l]));
-press('bSwTap', 'sw-tap', ['swTap']);
-press('bSwVoice', 'sw-voice', ['swVoice']);
-press('bSwMusic', 'sw-music', ['swMusic']);
-press('bSwVoice2', 'sw-voice2', ['swVoice']);
-press('bSwMusic2', 'sw-music2', ['swMusic']);
+// what comes in
+const node = (id, output) => [id, output];
+const button = (element, label = element) => node(N('b-' + element, 'hudbutton', 'Button ' + label, -1000, 0, { element }));
+const bStart = button('start-btn'), bAgain = button('again-btn'), bCont = button('cont-btn');
+const arrive = node(N('arrive', 'onplaystart', 'On Play start', -560, -300, { who: 'session' }));
+const arriveMe = node(N('arriveMe', 'onplaystart', 'I press Play', -560, -400, { who: 'me' }));
+const start = [bStart, bAgain], fresh = [bStart, bAgain, arrive];
 N('gPlaying', 'setgamestate', 'Start', 300, -420, { state: 'playing', outcome: '', reset: false });
-E('bStart', 'gPlaying', 'trigger'); E('bAgain', 'gPlaying', 'trigger');
-N('gOver', 'setgamestate', 'Show the end card', 300, -340, { state: 'over', outcome: 'open sea', reset: false });
-E('rules', 'gOver', 'trigger', 'finished');
-N('arrive', 'onplaystart', 'On Play start', -560, -300, { who: 'session' });
-E('arrive', 'rules', 'arrive');
-N('arriveMe', 'onplaystart', 'I press Play', -560, -400, { who: 'me' });
-N('look', 'setcamera', 'Look through the game camera', -300, -400, { camera: 'Game camera' });
-E('arriveMe', 'look', 'trigger');
-for (const st of ['menu', 'playing', 'over']) N('cam-' + st, 'gamestart', 'Camera: ' + st, -300, -320, { camera: 'Game camera', state: st });
+wire(start, 'gPlaying', 'trigger');
+const clock = node(N('clock', 'time', 'Clock', 100, 0, { mode: 't', rate: 1 }));
 
-// words out
-const words = { letter: 'letter', coming: 'coming', word: 'wordLine', hint: 'hint', place: 'place', tapA: 'a', tapB: 'b', tapC: 'c', tapD: 'd', 'fact-title': 'factTitle', 'fact-text': 'factText', 'fact-source': 'factSource', 'sw-voice': 'voiceLabel', 'sw-music': 'musicLabel', 'sw-voice2': 'voiceLabel', 'sw-music2': 'musicLabel', 'sw-tap': 'tapLabel' };
-Object.entries(words).forEach(([element, out], i) => { N('w-' + element, 'hudtext', 'HUD ' + element, 620, i * 90, { element, format: '' }); E('rules', 'w-' + element, 'format', out); });
-N('w-bar', 'hudbar', 'HUD progress', 620, -90, { element: 'progress', min: 0, max: 100 });
-E('rules', 'w-bar', 'value', 'bar');
-const shows = { letter: 'showKey', coming: 'showKey', 'key-card': 'showKey', word: 'showWord', 'word-card': 'showWord', hint: 'showPlay', tapA: 'showTap', tapB: 'showTap', tapC: 'showTap', tapD: 'showTap', 'fact-card': 'showFact', 'fact-title': 'showFact', 'fact-text': 'showFact', 'fact-source': 'showFact', 'cont-btn': 'showFact', 'sw-tap': 'showPlay' };
-Object.entries(shows).forEach(([element, out], i) => { N('v-' + element, 'hudvisible', 'Show ' + element, 840, i * 90, { element, action: 'hide' }); E('rules', 'v-' + element, 'visible', out); });
+// the switches; a real key puts the big tap buttons away
+const keys = LETTERS.map((l) => node(N('key' + l, 'keypress', 'Key ' + l, -760, 0, { code: 'Key' + l, edge: 'down', pulse: 20, action: 'Type ' + l }))); // a pulse longer than anyone holds a key: a held key is one press
+const latch = (name, buttons, more = {}) => { const id = N('is-' + name, 'latch', 'Switch: ' + name, -300, 700, { initial: true, perPlay: true, ...more }); wire(buttons, id, 'toggle'); return node(id); };
+const tapOn = latch('tap', [button('sw-tap')]), voice = latch('voice', [button('sw-voice'), button('sw-voice2')]), music = latch('music', [button('sw-music'), button('sw-music2')]);
+wire(keys, 'is-tap', 'reset');
 
-// ---- motion: one script works out the turtle, small ones pose each part
-S('motion', 'Where the turtle is', `// the same easing as moveTo() in the rules: from, to, since, for how long
-const ease = (f, t, at, d) => { const p = clamp((time - at) / Math.max(0.01, d), 0, 1); return f + (t - f) * (1 - (1 - p) * (1 - p)); };
-const S = (p) => { const k = clamp(p, 0, 1); return k * k * (3 - 2 * k); };
-const x = ease(inputs.fx, inputs.tx, inputs.t0, inputs.dur);
-const cam = ease(inputs.cf, inputs.ct, inputs.c0, inputs.cd);
-const out = inputs.hatched > 0 ? S((time - inputs.hatched - 0.35) / 1.9) : 0;
-const w = time - inputs.wrongAt;
-const no = inputs.wrongAt > 0 && w < 1.4 ? Math.sin(w * 15) * Math.exp(-w * 3.4) * 0.16 : 0;
-return { x, cam, out, no };`, num('fx', 'tx', 't0', 'dur', 'cf', 'ct', 'c0', 'cd', 'hatched', 'wrongAt'), num('x', 'cam', 'out', 'no'), 300, 0);
-for (const k of ['fx', 'tx', 't0', 'dur', 'cf', 'ct', 'c0', 'cd', 'hatched', 'wrongAt']) E('rules', 'motion', k, k);
-/** an effect script on one object @param {string} id @param {string[]} fromMotion @param {string[]} fromRules */
-const pose = (id, name, target, code, fromMotion, fromRules, y) => {
-	S(id, name, code, num(...fromMotion, ...fromRules), [], 1100, y);
-	for (const k of fromMotion) E('motion', id, k, k);
-	for (const k of fromRules) E('rules', id, k, k);
-	N('o-' + id, 'objectselector', target, 1360, y, { selected: target });
-	E(id, 'o-' + id);
+// ---- the rules (logic.cjs says how they work)
+const ph = V('ph'), k = V('k'), ok = V('ok', 2), sd = V('sd'), press = V('press'), presses = V('presses');
+const fx = V('fx'), tx = V('tx'), t0 = V('t0'), du = V('du', 1), right = V('right'), wrong = V('wrong');
+const at = (n) => C.eq(ph, n, 'phase ' + n);
+const is1 = at(1), is2 = at(2), is25 = at(2.5), is3 = at(3), is35 = at(3.5), is4 = at(4), is6 = at(6), is7 = at(7), is75 = at(7.5), is8 = at(8), is9 = at(9), isHome = at(10);
+const isOut = C.gte(ph, 2, 'out of the egg'), isSea = C.gte(ph, 6.5, 'at sea'), typing = C.eq(M.mod(ph, 2), 1, 'a letter is asked for');
+
+/** letter number `i` of the stretch: 0 is A */
+const seed = M.add(M.mul(ph, 77), sd), kSeed = M.add(k, seed);
+const digit = (word, i) => M.mod(M.floor(M.div(word, M.pow(26, i))), 26);
+const single = (i) => {
+	const odd = M.mod(i, 2), r = dice(say_, M.add(i, seed), 0); // odd and even places draw from two halves of the keys, so no letter comes twice running
+	const easy = digit(pick(odd, code(EASY.slice(7)), code(EASY.slice(0, 7))), M.floor(M.mul(r, 7)));
+	const all = M.add(M.mul(M.floor(M.mul(r, 13)), 2), odd);
+	return pick(is1, digit(code('HATCH'), i), pick(is3, easy, all));
 };
-pose('pTurtle', 'Turtle', 'Turtle', `const { x, out, no, stage } = inputs;
-if (stage < 1.5) {
-	object.visible = out > 0;
-	const g = x * 6.6;
-	object.position.set(x, (x < 1 ? 0 : -0.088 * (x - 1)) + 0.075 - (1 - out) * 0.06 + Math.abs(Math.sin(g)) * 0.03 + Math.sin(out * Math.PI) * 0.2, 0);
-	object.rotation.set(Math.sin(g) * 0.06, Math.sin(g) * 0.1 + no, (x > 1 ? -0.088 : 0) + Math.sin(out * Math.PI) * 0.5);
-	object.scale.setScalar(0.5 + 0.5 * out);
-} else {
-	const g = x * 2.6 + time * 1.5;
-	object.position.set(${SX} + x, 2.75 + Math.sin(time * 0.8) * 0.09 + Math.sin(g) * 0.03, Math.sin(x * 0.5) * 0.25);
-	object.rotation.set(Math.sin(time * 0.6) * 0.09 + 0.16, no + Math.cos(x * 0.5) * -0.06, 0.05 + Math.sin(g + 0.8) * 0.06);
-	object.scale.setScalar(1);
-}`, ['x', 'out', 'no'], ['stage'], 0);
-pose('pHead', 'Head', 'Turtle head', `const { x, no, out, stage } = inputs;
-// on the sand the head is up, and now and then it looks round at you
-const land = stage < 1.5 ? out : 0, glance = Math.max(0, Math.sin(time * 0.5)) ** 2;
-object.rotation.set(0, no * 1.6 + Math.sin(time * 0.7) * 0.09 - land * (0.3 + glance * 0.45), Math.sin(time * 1.1) * 0.05 + (stage < 1.5 ? 0.16 : 0.02));
-object.position.x = base.pos[0] + land * 0.035 - (1 - out) * (stage < 1.5 ? 0.1 : 0);
-object.position.y = base.pos[1] + land * 0.075;`, ['x', 'no', 'out'], ['stage'], 150);
-const flipCode = (side, front) => `const { x, stage } = inputs;
-const crawl = Math.sin(x * 6.6 + ${front === side > 0 ? 0 : PI.toFixed(4)});
-const swim = Math.sin(x * 2.6 + time * 1.5${front ? '' : ' + 1.2'});
-const rest = Math.sin(time * 1.2 + ${side}) * 0.04;
-if (stage < 1.5) object.rotation.set(${side} * (${front ? 0.02 : 0.1} + rest - Math.max(0, crawl) * 0.42), ${side} * (${front ? 0.5 : -0.45} + crawl * ${front ? 0.6 : 0.45}), ${front ? 0.3 : 0.4});
-else object.rotation.set(${side} * (0.12 + swim * ${front ? 0.72 : 0.22}), ${side} * (${front ? 0.28 : -0.7} + swim * ${front ? -0.3 : 0.12}), ${front ? 'swim * 0.18' : '0'});`;
-[['front left', -1, true], ['front right', 1, true], ['back left', -1, false], ['back right', 1, false]].forEach(([n, side, front], i) =>
-	pose('pFlip' + i, 'Flipper ' + n, 'Flipper ' + n, flipCode(side, front), ['x'], ['stage'], 300 + i * 150));
-// the hand bends after the arm: pressed down and back on the push, trailing on the way forward
-[['front left', -1], ['front right', 1]].forEach(([n, side], i) => pose('pHand' + i, 'Hand ' + n, 'Flipper ' + n + ' hand', `const { x, stage } = inputs;
-const crawl = Math.sin(x * 6.6 - 0.9 + ${side > 0 ? 0 : PI.toFixed(4)}), swim = Math.sin(x * 2.6 + time * 1.5 - 0.8);
-if (stage < 1.5) object.rotation.set(${side} * (0.2 - Math.max(0, crawl) * 0.5), ${side} * (-0.35 + crawl * 0.4), 0.18 + crawl * 0.25);
-else object.rotation.set(${side} * swim * 0.5, ${side} * -0.18, swim * 0.2);`, ['x'], ['stage'], 2700 + i * 150));
-pose('pEggTop', 'Egg, top half', 'Hatching egg top', `const { cracks, crackAt, hatched } = inputs;
-const d = time - crackAt, k = crackAt > 0 && d < 1.2 ? Math.sin(d * 34) * Math.exp(-d * 5) : 0;
-const breathe = Math.sin(time * 1.7) * 0.012;
-if (hatched > 0) {
-	const p = clamp((time - hatched - 0.1) / 1.0, 0, 1);
-	object.position.set(-0.3 * p, base.pos[1] + 0.05 + Math.sin(p * Math.PI) * 0.5 - 0.16 * p, 0.95 * p);
-	object.rotation.set(1.5 * p, 0.4 * p, 2.5 * p);
-} else {
-	object.position.y = base.pos[1] + cracks * 0.013;
-	object.rotation.set(k * 0.13 + breathe + cracks * 0.015, 0, k * 0.1 - cracks * 0.02);
-}`, [], ['cracks', 'crackAt', 'hatched'], 900);
-pose('pEggLow', 'Egg, lower half', 'Hatching egg', `const { crackAt, hatched } = inputs;
-const d = time - crackAt, k = crackAt > 0 && d < 1.2 ? Math.sin(d * 34) * Math.exp(-d * 5) : 0;
-const p = hatched > 0 ? clamp((time - hatched - 0.3) / 1.2, 0, 1) : 0;
-object.position.set(-0.3 * p, base.pos[1] - 0.05 * p, -0.08 * p);
-object.rotation.set(k * 0.07, 0, k * 0.06 + 0.75 * p);`, [], ['crackAt', 'hatched'], 1050);
-pose('pCamera', 'Camera', 'Game camera', `const { cam, stage, near, hatched, talk, talkAt } = inputs;
-const S = (p) => { const k = clamp(p, 0, 1); return k * k * (3 - 2 * k); };
-let p, q;
-if (stage < 1.5) {
-	// from the nest to a walk beside the turtle: its face in view, the light over the sea ahead of it
-	const b = hatched > 0 ? S((time - hatched - 1.2) / 4.5) : 0, y = cam < 1 ? 0 : -0.088 * (cam - 1);
-	const s = Math.sin(time * 0.25) * 0.05, n = near > 0 ? S((time - near) / 2.6) : 0;
-	p = [lerp(lerp(-2.7, -1.7, n), cam - 2.05, b), lerp(lerp(0.8, 0.8, n), y + 0.84, b) + s * 0.4, lerp(lerp(2.9, 2.3, n), 2.95, b) + s];
-	q = [lerp(lerp(0.3, 0.05, n), cam + 0.18, b), lerp(lerp(0.4, -0.2, n), y - 0.03, b), lerp(lerp(-0.3, 0, n), 0, b)];
-} else {
-	// at the end it looks lower, so the turtle swims on above the card
-	const s = Math.sin(time * 0.3) * 0.08, e = talk === 4 ? S((time - talkAt) / 3) : 0;
-	p = [${SX} + cam + 0.4, 2.97 + s, 3.6 + e * 0.6];
-	q = [${SX} + cam + 0.03, 2.42 + s * 0.5 - e * 1.42, 0];
+const size = pick(is9, 5, 4), nWord = M.floor(M.div(k, size)), inWord = M.mod(k, size);
+const wordNo = M.mod(M.add(M.mul(nWord, 3), M.floor(M.mod(sd, 10))), 10); // three on each time: five words of ten, none twice
+const word = pick(is9, table(wordNo, SEA_TWO.map((w) => count(code(w), w)), 'word, second swim'), table(wordNo, SEA_ONE.map((w) => count(code(w), w)), 'word, first swim'));
+const want = pick(C.gte(ph, 7), digit(word, inWord), single(k));
+// the four tap letters: the right one in slot `slot`, three others round it
+const slot = M.floor(M.mul(dice(say_, kSeed, 1.7), 4));
+const other = [1, 9, 17].map((from, i) => M.mod(sum(want, from, M.floor(M.mul(dice(say_, kSeed, 3.1 + i), 8))), 26));
+const four = [0, 1, 2, 3].map((i) => pick(C.eq(slot, i), want, i === 0 ? other[0] : i === 3 ? other[2] : pick(C.lt(slot, i), other[i - 1], other[i])));
+
+// a press: which letter, and one more
+N('snapshot', 'setvariable', 'Snapshot: every value as it was', 1500, 0, { name: 'ft_snapshot', op: 'set', scope: 'shared', value: 0 });
+LETTERS.forEach((l, i) => set(keys[i], { press: i }, 'Key ' + l));
+const taps = ['A', 'B', 'C', 'D'].map((l) => button('tap' + l));
+taps.forEach((t, i) => set(t, { press: four[i] }, 'Tap ' + (i + 1)));
+N('count', 'setvariable', 'One more press', 1500, 40, { name: 'ft_presses', op: 'add', scope: 'shared', value: 1 });
+wire([...keys, ...taps], 'count', 'trigger');
+const pressed = when(M.mod(presses, 2), 'A press'), PRESS = [pressed.on, pressed.off];
+
+/** the way from `from` to `to`: fast at first, then slowing down */
+const left = M.sub(1, M.clamp(M.div(M.sub(clock, t0), du), 1)), x = M.sub(tx, M.mul(M.sub(tx, fx), M.mul(left, left)));
+/** a move, for `set`: from wherever the turtle is now */
+const move = (to, seconds) => ({ fx: x, tx: to, t0: clock, du: seconds });
+
+const good = B.and(typing, C.eq(press, want)), bad = B.and(typing, B.not(good, null));
+const done = M.add(k, good), sandy = any(is3, C.eq(ph, 5)), wet = B.and(typing, C.gt(ph, 6));
+const goal = pick(is3, NEST + BEACH, NEST + BEACH * 2), sandCp = pick(is3, NEST, NEST + BEACH);
+const seaCp = M.add(M.mul(nWord, GLIDE), pick(is9, WORDS * GLIDE, 0));
+const sandTo = pick(good, M.min(goal, M.add(tx, STEP)), M.max(sandCp, M.sub(tx, SLIP)));
+const lastLetter = C.eq(M.add(inWord, 1), size), seaTo = pick(good, M.add(seaCp, M.mul(GLIDE, M.add(M.mul(M.div(M.add(inWord, 1), size), 0.75), M.mul(lastLetter, 0.25)))), M.max(seaCp, M.sub(tx, SLIP)));
+const to = pick(sandy, sandTo, pick(wet, seaTo, tx));
+const over = any(B.and(is1, C.gte(done, 5)), B.and(sandy, C.gte(to, M.sub(goal, 0.01))), B.and(wet, C.gte(done, M.mul(size, WORDS))));
+const moving = B.and(typing, B.not(is1, null));
+set(PRESS, {
+	ok: pick(typing, good, 3), right: M.add(right, good), wrong: M.add(wrong, bad),
+	fx: pick(moving, x, fx), tx: to, t0: pick(moving, clock, t0), du: pick(moving, pick(good, pick(B.and(wet, lastLetter), 1.3, 0.7), 0.9), du),
+	k: done, ph: pick(over, M.add(ph, pick(B.or(is3, is7), 0.5, 1)), ph)
+}, 'Press');
+
+// the moments the other nodes wait for
+const each = (n, label) => { const w = when(M.mod(n, 2), label); return [w.on, w.off]; };
+const RIGHT = each(right, 'A right letter'), WRONG = each(wrong, 'A wrong letter');
+const hatched = when(is2, 'The egg breaks').on, end3 = when(is35, 'The first stretch is done').on, end5 = when(is6, 'The water is near').on, end7 = when(is75, 'The first swim is done').on, end9 = when(isHome, 'Open water').on;
+set(start, { ph: 1, k: 0, ok: 2, fx: 0, tx: 0, t0: 0, du: 1, sd: M.floor(M.mod(M.mul(clock, 97), 997)) }, 'Begin');
+set(arrive, { ph: 0, k: 0, ok: 2, fx: 0, tx: 0, t0: 0, du: 1 }, 'Arrive');
+const walk = later(hatched, 1.7, 'The turtle leaves the nest', fresh), fact1 = later(hatched, 4.4, 'Fact 1', fresh), fact2 = later(end3, 1.2, 'Fact 2', fresh), fact3 = later(end7, 1.6, 'Fact 3', fresh);
+const wade = later(end5, 0.7, 'Into the water', fresh), closes = later(end5, 2.5, 'The surface closes', fresh), dip = later(end5, 2.6, 'Under the surface', fresh), swim = later(end5, 4.4, 'The first word', fresh);
+const ends = later(end9, 1.8, 'The end card', fresh);
+set(walk, move(NEST, 2.2), 'Out of the nest');
+set(fact1, { ph: 2.5 }, 'Fact'); set(fact2, { ph: 4 }, 'Fact'); set(fact3, { ph: 8 }, 'Fact');
+const factUp = any(is25, is4, is8);
+set(bCont, { ph: pick(factUp, pick(is25, 3, M.add(ph, 1)), ph), k: pick(factUp, 0, k), ok: pick(factUp, 2, ok) }, 'Keep going');
+set(wade, move(M.add(tx, 3.4), 2.6), 'Wade in');
+set(dip, { ph: 6.5, k: 0, ok: 2, fx: -2.5, tx: 0, t0: clock, du: 2.4 }, 'Under');
+set(swim, { ph: 7 }, 'Swim');
+set(end9, move(M.add(tx, 3), 5), 'Home');
+// snapshot goes first and asks for every variable
+const all_ = [...vars.keys()].map((name) => V(name));
+wire(sum(sum(...all_.slice(0, 7)), ...all_.slice(7)), 'snapshot', 'value');
+wire([...PRESS, ...fresh, walk, fact1, fact2, fact3, bCont, wade, dip, swim, end9], 'snapshot', 'trigger');
+
+N('gOver', 'setgamestate', 'Show the end card', 300, -340, { state: 'over', outcome: 'open sea', reset: false });
+wire(ends, 'gOver', 'trigger');
+N('look', 'setcamera', 'The beach camera', -300, -400, { camera: 'Game camera' });
+wire([arriveMe, ...start], 'look', 'trigger');
+N('lookSea', 'setcamera', 'The sea camera', -300, -240, { camera: 'Sea camera' });
+wire(dip, 'lookSea', 'trigger');
+
+// ---- the words on the HUD
+const alphabet = LETTERS.map((l) => say(l));
+const hud = (element, v) => { N('w-' + element, 'hudtext', 'HUD ' + element, 620, 0, { element, format: '' }); wire(v, 'w-' + element, 'format'); };
+hud('letter', table(want, alphabet, 'The letter'));
+[1, 2, 3].forEach((i) => hud('next' + i, table(single(M.add(k, i)), alphabet, 'Coming ' + i)));
+['A', 'B', 'C', 'D'].forEach((l, i) => hud('tap' + l, table(four[i], alphabet, 'Tap letter ' + l)));
+// a word is one line for each place in it: done letters green, the next one bold, the rest dim
+const spaced = (t) => t.split('').join(' ');
+const line = (w, i) => say((i ? '{color:#8fd0c8}' + spaced(w.slice(0, i)) + ' {/color}' : '') + '**' + w[i] + '**' + (i < w.length - 1 ? '{color:#9fb3c8} ' + spaced(w.slice(i + 1)) + '{/color}' : ''));
+const lines = [...SEA_ONE, ...SEA_TWO].flatMap((w) => [...w].map((_, i) => line(w, i)));
+hud('word', table(M.add(pick(is9, 40, 0), M.add(M.mul(wordNo, size), inWord)), lines, 'The word, so far'));
+
+// ---- what shows
+const letters = B.and(typing, C.lt(ph, 6)), oneWord = wet, tapping = B.and(typing, tapOn), noFact = B.not(factUp, null), off = (v) => B.not(v, null);
+// the name of the place: 1 nest (to 2.5), 2 (to 4), 3 beach down to the water, 4 wading, 5 (to 8), 6 the open ocean
+const place = sum(1, ...[2.5, 4, 5, 6, 8].map((n) => C.gt(ph, n)));
+const ahead = M.mul(is1, k); // only HATCH runs out of letters
+const intro = C.eq(ok, 2), slid = C.eq(ok, 0), atCp = C.lt(M.sub(tx, pick(sandy, sandCp, seaCp)), 0.01);
+const shows = {
+	letter: letters, 'key-card': letters, word: oneWord, 'word-card': oneWord, 'sw-tap': noFact, 'fact-card': factUp, 'cont-btn': factUp,
+	next1: every(letters, C.lt(ahead, 4)), next2: every(letters, C.lt(ahead, 3)), next3: every(letters, C.lt(ahead, 2)),
+	'hint-1': B.and(is1, intro), 'hint-2': B.and(is3, intro), 'hint-3': B.and(is7, intro), 'hint-4': B.and(is1, slid),
+	'hint-5': every(moving, slid, off(atCp)), 'hint-6': every(moving, slid, atCp),
+	'tap-on': B.and(noFact, tapOn), 'tap-off': B.and(noFact, off(tapOn)), 'voice-on': voice, 'voice-off': off(voice), 'music-on': music, 'music-off': off(music)
+};
+for (let i = 1; i <= 6; i++) shows['place-' + i] = C.eq(place, i);
+for (const n of ['voice', 'music']) for (const o of ['on', 'off']) shows[n + '2-' + o] = shows[n + '-' + o];
+for (const l of 'ABCD') shows['tap' + l] = tapping;
+[is25, is4, is8].forEach((v, i) => { for (const part of ['title', 'text', 'source']) shows['fact' + (i + 1) + '-' + part] = v; });
+for (const [element, v] of Object.entries(shows)) { N('v-' + element, 'hudvisible', 'Show ' + element, 840, 0, { element, action: 'hide' }); wire(v, 'v-' + element, 'visible'); }
+
+// ---- motion. NO SCRIPT RUNS PER FRAME: the app gives code from someone else 8 ms a frame on a phone and
+// stops it past that. The rules only write where a move starts, ends and how long it takes; everything that
+// happens in between is the app's own nodes (Math from the standard library, Move To, Rotate To, Oscillate).
+const calc = (op, a, b = 0, label = op) => M[op](a, b, label);
+const targets = new Map();
+const on = (name) => {
+	if (!targets.has(name)) { const id = 'o' + targets.size; targets.set(name, id); N(id, 'objectselector', name, 1360, targets.size * 90, { selected: name }); }
+	return targets.get(name);
+};
+let moves = 0;
+/** one built-in motion node on an object @param {Record<string, any>} wires input -> [node, output] */
+const act = (type, label, name, data, wires = {}) => {
+	const id = 'a' + ++moves;
+	const direct = ['moveto', 'rotateto', 'scaleto', 'oscillate', 'visibility'].includes(type); // these name their object themselves
+	N(id, type, label, 1100, moves * 80, { ...data, ...(direct ? { target: name } : {}) });
+	for (const [input, v] of Object.entries(wires)) wire(v, id, input);
+	if (!direct) E(id, on(name));
+	return id;
+};
+const go = (label, name, [x, y, z], amount, more = {}) => act('moveto', label, name, { x, y, z, space: 'offset', ...more }, { amount });
+const turn = (label, name, axis, angle, amount, more = {}) => act('rotateto', label, name, { axis, angle, pivot: 'origin', ...more }, { amount });
+const sway = (label, name, property, axis, amplitude, period, phase = 0, more = {}, wires = {}) => act('oscillate', label, name, { property, axis, amplitude, period, phase, damping: 0, wave: 'sine', pivot: 'origin', ...more }, wires);
+
+const cam = x; // the camera goes with it
+const per100 = (v) => calc('div', v, 100);
+const down100 = (v) => per100(calc('max', 0, calc('sub', v, 1), 'past the nest'));
+const x100 = per100(x), cam100 = per100(cam), y100 = down100(x);
+
+// the crawl: legs swing with the distance covered, so a slide back plays it backwards
+const step = calc('mul', x, 6.6);
+const g = calc('sin', step), gNo = calc('neg', g), gUp = calc('max', 0, g), gNoUp = calc('max', 0, gNo);
+const h = calc('sin', calc('sub', step, 0.9)), hNo = calc('neg', h), hUp = calc('max', 0, h), hNoUp = calc('max', 0, hNo);
+go('Along the beach', 'Turtle', [100, 0, 0], x100);
+go('Down the slope', 'Turtle', [0, -8.8, 0], y100);
+go('A little lift each step', 'Turtle', [0, 0.03, 0], calc('abs', g));
+turn('Rolls as it crawls', 'Turtle', 'x', 3.4, g);
+turn('Turns as it crawls', 'Turtle', 'y', 5.7, g);
+turn('Nose down the slope', 'Turtle', 'z', -5, calc('clamp', calc('mul', calc('sub', x, 1), 2), 1));
+sway('Shakes its head: not that key', 'Turtle', 'rotation', 'y', 10, 0.42, 0, { damping: 3.2 }, { trigger: WRONG });
+act('visibility', 'Shows once the egg breaks', 'Turtle', {}, { on: isOut });
+act('scaleto', 'Out of the egg', 'Turtle', { factor: 2, axis: 'all', pivot: 'origin', duration: 1.9 }, { trigger: hatched, back: fresh });
+act('moveto', 'Up out of the nest', 'Turtle', { x: 0, y: 0.06, z: 0, space: 'offset', duration: 1.6 }, { trigger: hatched, back: fresh });
+const legs = [['front right', 1, g, gUp, 34, 24], ['front left', -1, gNo, gNoUp, 34, 24], ['back right', 1, gNo, gNoUp, 26, 24], ['back left', -1, g, gUp, 26, 24]];
+for (const [n, side, swing, lift, a, b] of legs) {
+	turn('Lifts: ' + n, 'Flipper ' + n, 'x', -side * b, lift);
+	turn('Sweeps: ' + n, 'Flipper ' + n, 'y', side * a, swing);
 }
-const dx = q[0] - p[0], dy = q[1] - p[1], dz = q[2] - p[2];
-const h = Math.atan2(-dx, -dz) / 2, v = Math.atan2(dy, Math.hypot(dx, dz)) / 2;
-object.position.set(p[0], p[1], p[2]);
-object.quaternion.set(Math.cos(h) * Math.sin(v), Math.sin(h) * Math.cos(v), -Math.sin(h) * Math.sin(v), Math.cos(h) * Math.cos(v));`, ['cam'], ['stage', 'near', 'hatched', 'talk', 'talkAt'], 1200);
-// the backdrop, the surface and the bubbles go along with the camera, so the sea has no end
-for (const [i, name] of ['Sea backdrop', 'Sea surface', 'Bubbles'].entries())
-	pose('pAlong' + i, name + ' goes along', name, i === 2 ? `object.position.x = ${SX} + Math.round(inputs.cam / 4) * 4;\nobject.position.y = Math.sin(time * 0.35) * 0.5;` : `object.position.x = ${SX} + inputs.cam;`, ['cam'], [], 1350 + i * 150);
-pose('pFish', 'Fish pass by', 'Fish', `const t = (time * 0.42 + inputs.cam * 0.55) % 24;\nobject.position.set(${SX} + inputs.cam + 11 - t, 3.5 + Math.sin(time * 0.4) * 0.35, -3.6 + Math.sin(time * 0.23) * 0.7);\nobject.rotation.set(0, Math.PI + Math.sin(time * 1.1) * 0.06, 0);`, ['cam'], [], 1800);
-for (let i = 1; i <= 5; i++) pose('pKelp' + i, 'Kelp sways', 'Kelp ' + i, `object.rotation.z = Math.sin(time * 0.5 + ${i * 1.7}) * 0.09;\nobject.rotation.x = Math.cos(time * 0.37 + ${i}) * 0.05;`, [], [], 1950 + i * 150);
+for (const [n, side, swing, lift] of [['front right', 1, h, hUp], ['front left', -1, hNo, hNoUp]]) {
+	turn('Hand presses: ' + n, 'Flipper ' + n + ' hand', 'x', -side * 28, lift);
+	turn('Hand trails: ' + n, 'Flipper ' + n + ' hand', 'y', side * 23, swing);
+}
+sway('Looks about', 'Turtle head', 'rotation', 'y', 13, 9);
+sway('Nods', 'Turtle head', 'rotation', 'z', 3, 5.7);
+
+// the swim: the same idea, and it goes on gently by itself
+const beat = calc('add', calc('mul', x, 2.6), calc('mul', clock, 1.5));
+const w = calc('sin', beat), wNo = calc('neg', w), wLate = calc('sin', calc('sub', beat, 0.8)), wLateNo = calc('neg', wLate), wBack = calc('sin', calc('add', beat, 1.2)), wBackNo = calc('neg', wBack);
+go('Through the water', 'Turtle at sea', [100, 0, 0], x100);
+sway('Rises and falls', 'Turtle at sea', 'position', 'y', 0.09, 7.9);
+sway('Drifts', 'Turtle at sea', 'position', 'z', 0.18, 11);
+sway('Rolls', 'Turtle at sea', 'rotation', 'x', 5, 10.5);
+turn('Rocks with each stroke', 'Turtle at sea', 'z', 3.4, calc('sin', calc('add', beat, 0.8)));
+sway('Not that key', 'Turtle at sea', 'rotation', 'y', 9, 0.42, 0, { damping: 3.2 }, { trigger: WRONG });
+for (const [n, side, v, late] of [['front right', 1, w, wLate], ['front left', -1, wNo, wLateNo]]) {
+	const f = 'Flipper ' + n + ' at sea', hand = 'Flipper ' + n + ' hand at sea';
+	turn('Beats: ' + n, f, 'x', 41, v);
+	turn('Reaches: ' + n, f, 'y', -17, v);
+	turn('Bends after the arm: ' + n, hand, 'x', 28, late);
+}
+turn('Steers: back right', 'Flipper back right at sea', 'x', 13, wBack);
+turn('Steers: back left', 'Flipper back left at sea', 'x', 13, wBackNo);
+sway('Looks about', 'Turtle head at sea', 'rotation', 'y', 6, 9);
+
+// the egg: rocks at every letter, opens a little, then breaks
+for (const [name, y, z] of [['Hatching egg top', 8, 6], ['Hatching egg', 4, 3.5]]) {
+	sway('Rocks at each letter', name, 'rotation', 'x', y, 0.19, 0, { damping: 4 }, { trigger: [...RIGHT, ...WRONG] });
+	sway('Rocks sideways', name, 'rotation', 'z', z, 0.19, 0.25, { damping: 4 }, { trigger: [...RIGHT, ...WRONG] });
+}
+go('The crack widens', 'Hatching egg top', [0, 0.065, 0], calc('div', M.max(M.mul(isOut, 5), M.mul(is1, k)), 5));
+const broken = { trigger: hatched, back: fresh };
+act('moveto', 'The top falls away', 'Hatching egg top', { x: -0.3, y: -0.16, z: 0.95, space: 'offset', duration: 1.1 }, broken);
+const drop = later(hatched, 0.45, 'Then it comes down', fresh);
+act('moveto', 'Up first', 'Hatching egg top', { x: 0, y: 0.5, z: 0, space: 'offset', duration: 0.6 }, { trigger: hatched, back: drop });
+act('rotateto', 'It tumbles', 'Hatching egg top', { axis: 'x', angle: 86, duration: 1.1 }, broken);
+act('rotateto', 'and rolls over', 'Hatching egg top', { axis: 'z', angle: 143, duration: 1.1 }, broken);
+act('moveto', 'The shell slips back', 'Hatching egg', { x: -0.3, y: -0.05, z: -0.08, space: 'offset', duration: 1.3 }, broken);
+act('rotateto', 'and tips over', 'Hatching egg', { axis: 'z', angle: 43, duration: 1.3 }, broken);
+
+// the beach camera: menu, nest, walk. Leaving one view and going to the next take the same time, so it is one move
+go('The dolly goes along', 'Camera dolly', [100, 0, 0], cam100);
+go('and down the slope', 'Camera dolly', [0, -8.8, 0], down100(cam));
+for (const [label, view, trigger, back] of [['In to the nest', 'Nest view', start, [walk, arrive]], ['Out beside the turtle', 'Walk view', walk, fresh]])
+	for (const type of ['moveto', 'rotateto']) {
+		N(type + view, 'objectselector', view, 900, moves * 80, { selected: view });
+		act(type, label, 'Game camera', { duration: 3.4 }, { trigger, back, to: [type + view, 'object'] });
+	}
+sway('Breathes', 'Game camera', 'position', 'z', 0.05, 25);
+go('The sea camera goes along', 'Sea camera', [100, 0, 0], cam100);
+sway('Breathes', 'Sea camera', 'position', 'y', 0.06, 21);
+const last = { trigger: ends, back: fresh };
+act('rotateto', 'Looks lower at the end: the turtle swims above the card', 'Sea camera', { axis: 'x', angle: -19, duration: 3 }, last);
+act('moveto', 'and steps back', 'Sea camera', { x: 0, y: 0, z: 0.6, space: 'offset', duration: 3 }, last);
+// the backdrop and the surface go along with the camera, so the sea has no end
+for (const name of ['Sea backdrop', 'Sea surface']) go(name + ' goes along', name, [100, 0, 0], cam100);
+sway('Bubbles rise and fall', 'Bubbles', 'position', 'y', 0.5, 18);
+act('followpath', 'The school goes round', 'Fish', { points: [[SX + 34, 3.6, -3.4], [SX + 20, 3.9, -3.9], [SX + 8, 3.4, -3.1], [SX - 6, 3.8, -4], [SX - 16, 4, -8], [SX + 10, 4.2, -11], [SX + 36, 4, -8]], speed: 0.55, mode: 'loop', closed: true, smooth: true, offset: 0.25, align: true, pitch: true, bank: 0.1, maxBank: 10, forward: '+x' });
+for (let i = 1; i <= 5; i++) { sway('Kelp sways', 'Kelp ' + i, 'rotation', 'z', 5, 12.6, i * 0.27); sway('Kelp turns', 'Kelp ' + i, 'rotation', 'x', 3, 17, i * 0.16); }
 
 // the tracks end where the turtle is
-N('reach', 'setuniform', 'Tracks reach the turtle', 1100, 2600, { uniform: 'u_reach_value', value: 0 });
-E('motion', 'reach', 'value', 'x');
-N('o-reach', 'objectselector', 'Turtle tracks', 1360, 2600, { selected: 'Turtle tracks' });
-E('reach', 'o-reach');
+act('setuniform', 'Tracks reach the turtle', 'Turtle tracks', { uniform: 'u_reach_value', value: 0 }, { value: x });
 
 // ---- sound: every clip sits on the camera, so distance never changes it
-S('mix', 'The mix', `// how loud each sound is right now; the music steps back while a fact is read
-const { stage, since, hatched, talk, talkAt, voice, music, letter } = inputs;
-const on = clamp((time - since) / 3, 0, 1);
-const say = (n) => (talk === n && voice ? 0.95 : 0);
-const reading = talk > 0 && voice ? clamp((time - talkAt) / 0.8, 0, 1) * (1 - clamp((time - talkAt - 14) / 3, 0, 1)) : 0;
-return { waves: stage < 1.5 ? 0.42 * (1 - 0.4 * reading) : 0.42 * Math.max(0, 1 - on * 3), under: stage < 1.5 ? 0 : 0.34 * on, music: music * 0.3 * (1 - 0.55 * reading), one: say(1), two: say(2), three: say(3), four: say(4) };`,
-	num('stage', 'since', 'talk', 'talkAt', 'voice', 'music'), num('waves', 'under', 'music', 'one', 'two', 'three', 'four'), 300, 600);
-for (const k of ['stage', 'since', 'talk', 'talkAt', 'voice', 'music']) E('rules', 'mix', k, k);
+// how loud each loop is: the waves go as the turtle goes under, the music steps back while a fact is read
+const sea01 = calc('mul', isSea, 1), under = calc('mul', sea01, calc('clamp', calc('div', calc('add', x, 2.5), 2.5), 1));
+const reading = calc('mul', calc('add', factUp, calc('mul', isHome, 1)), voice, 'a fact is read');
+const mix = { waves: calc('mul', calc('sub', 1, sea01), calc('sub', 0.42, calc('mul', reading, 0.14))), under: calc('mul', under, 0.34), music: calc('mul', music, calc('sub', 0.3, calc('mul', reading, 0.15))) };
+[is25, is4, is8, isHome].forEach((v, i) => { mix['fact' + (i + 1)] = calc('mul', calc('mul', v, 0.95), voice); });
+// the way there: the beach is the first half, the sea the second
+N('w-bar', 'hudbar', 'HUD progress', 620, -90, { element: 'progress', min: 0, max: 100 });
+wire(calc('add', calc('mul', calc('sub', 1, sea01), calc('mul', calc('clamp', calc('div', x, 12), 1), 50)), calc('mul', sea01, calc('add', 50, calc('mul', calc('clamp', calc('div', x, 23), 1), 50)))), 'w-bar', 'value');
 N('ears', 'objectselector', 'Sounds play at the camera', 1360, 2900, { selected: 'Game camera' });
 const sound = (id, key, label, data, trigger, vol) => {
 	N('s-' + id, 'sound', label, 1100, 2900, { hash: '$sound:' + key, file: key + '.mp3', volume: 0.5, radius: 50, rolloff: 0, loop: false, playing: false, ...data });
 	E('s-' + id, 'ears');
-	if (trigger) E('rules', 's-' + id, 'trigger', trigger);
-	if (vol) E('mix', 's-' + id, 'volume', vol);
+	if (trigger) wire(trigger, 's-' + id, 'trigger');
+	if (vol) wire(mix[vol], 's-' + id, 'volume');
 };
 sound('waves', 'waves', 'Waves', { loop: true, playing: true, volume: 0 }, '', 'waves');
 sound('under', 'under', 'Under water', { loop: true, playing: true, volume: 0 }, '', 'under');
 sound('music', 'music', 'Music', { loop: true, playing: true, volume: 0 }, '', 'music');
-for (let i = 0; i < 5; i++) sound('note' + i, 'note' + i, 'Right key, note ' + (i + 1), { volume: 0.3 }, 'good' + i);
-sound('slide', 'slide', 'Slide back', { volume: 0.4 }, 'bad');
-sound('crack', 'crack', 'Egg cracks', { volume: 0.55 }, 'cracked');
-sound('word', 'word', 'Word done', { volume: 0.32 }, 'wordDone');
-sound('splash', 'splash', 'Into the water', { volume: 0.5 }, 'dive');
-Object.entries(facts).forEach(([k, f], i) => sound('voice-' + k, 'voice-' + k, 'Read aloud: ' + f.title, { volume: 0, caption: f.title }, 'say' + k[0].toUpperCase() + k.slice(1), ['one', 'two', 'three', 'four'][i]));
+// one event for every right letter; the volumes say which clip it is heard as
+const plain = B.and(off(is1), off(is2)), wholeWord = B.and(B.or(wet, B.or(is75, isHome)), C.eq(M.mod(k, size), 0));
+const single_ = B.and(plain, off(wholeWord)), tone = M.mod(M.mul(right, 3), 5);
+for (let i = 0; i < 5; i++) { mix['note' + i] = M.mul(B.and(single_, C.eq(tone, i)), 0.3); sound('note' + i, 'note' + i, 'Right letter, note ' + (i + 1), {}, RIGHT, 'note' + i); }
+mix.crack = M.mul(off(plain), 0.55); mix.word = M.mul(wholeWord, 0.32);
+sound('slide', 'slide', 'Slide back', { volume: 0.4 }, WRONG);
+sound('crack', 'crack', 'The egg cracks', {}, RIGHT, 'crack');
+sound('word', 'word', 'Word done', {}, RIGHT, 'word');
+sound('splash', 'splash', 'Into the water', { volume: 0.5 }, wade);
+const read = [later(hatched, 4.9, 'Read fact 1', fresh), later(end3, 1.7, 'Read fact 2', fresh), later(end7, 2.1, 'Read fact 3', fresh), later(end9, 2.8, 'Read the last fact', fresh)];
+Object.entries(facts).forEach(([key, f], i) => sound('voice-' + key, 'voice-' + key, 'Read aloud: ' + f.title, { volume: 0, caption: f.title }, read[i], 'fact' + (i + 1)));
 N('flash', 'screenflash', 'Under the surface', 620, -260, { color: '#0a2c44', strength: 1, seconds: 2.6, who: 'everyone', vibrate: false });
-N('flashWait', 'delay', 'As the turtle goes under', 420, -260, { seconds: 1.8 });
-E('rules', 'flashWait', 'trigger', 'dive'); E('flashWait', 'flash', 'trigger');
+wire(closes, 'flash', 'trigger');
 
-T('n-read', 'First Tide: read me first', 'Type the letters to take a hatchling from the nest to the open sea. **First Tide rules** is the whole game: letters, words, checkpoints, facts. The keys on the left go into it; its outputs write the HUD, move the turtle and play the sounds. Words, step and slide sizes are its params.', -60, -300, { w: 340, h: 200, color: 'blue' });
-T('n-link', 'The charity link', 'The end card keeps a place for a charity link: the HUD elements `donate-place` and `donate-text`, which now say to look up a sea turtle group near you. A HUD button cannot open a web page yet, so put the address there as text, or use Send to Page when the game is embedded.', 340, -300, { w: 340, h: 170, color: 'pink' });
+T('n-read', 'First Tide: read me first', 'Type the letters to take a hatchling from the nest to the open sea. There is no script here, so a phone never has to stop one. **What the game remembers** holds a few variables; each key press works out new ones from the old in **The rules**; Motion, Sound and the HUD read them. The graph is written by `scripts/first-tide` in the scenes repo (`logic.cjs` explains it): change it there and build again.', 0, -300, { w: 380, h: 230, color: 'blue' });
+T('n-link', 'The charity link', 'The end card keeps a place for a charity link: the HUD elements `donate-place` and `donate-text`, which now say to look up a sea turtle group near you. A HUD button cannot open a web page yet, so put the address there as text, or use Send to Page when the game is embedded.', 420, -300, { w: 340, h: 170, color: 'pink' });
 
-// the graph opens as a few cards round the rules; double-click a group to see inside
-const main = done();
-const pick = (re) => main.nodes.filter((n) => re.test(n.id) && n.type !== 'group' && n.type !== 'note').map((n) => n.id);
-G('g-keys', 'Letter keys', pick(/^key[A-Z]$/), -420, -40);
-G('g-buttons', 'Buttons and switches', pick(/^b(Start|Again|Cont|Tap|Sw)/), -420, 160);
-G('g-game', 'Start, end and camera', pick(/^(gPlaying|gOver|arrive|arriveMe|look|cam-.*)$/), -420, 360);
-G('g-words', 'HUD: words', pick(/^w-/), 480, -40);
-G('g-shows', 'HUD: what is shown', pick(/^v-/), 480, 160);
-G('g-motion', 'Motion', pick(/^(motion|p[A-Z].*|o-.*|reach)$/), 480, 360);
-G('g-sound', 'Sound', pick(/^(mix|ears|s-.*|flash|flashWait)$/), 480, 560);
+// the graph opens as a few cards; double-click a group to see inside
+const main = builder.done();
+const pickIds = (re) => main.nodes.filter((n) => re.test(n.id) && n.type !== 'group' && n.type !== 'note').map((n) => n.id);
+G('g-keys', 'Letter keys', pickIds(/^key[A-Z]$/), 0, -40);
+G('g-buttons', 'Buttons and switches', pickIds(/^(b-|is-)/), 0, 160);
+G('g-game', 'Start, end and camera', pickIds(/^(gPlaying|gOver|arrive|arriveMe|look|lookSea|clock)$/), 0, 360);
+G('g-memory', 'What the game remembers', pickIds(/^(v_|set|snapshot)/), 260, -40);
+G('g-rules', 'The rules: Math, Compare, tables', pickIds(/^(m|t|w|c|d|say)[0-9]+$/), 260, 160);
+G('g-words', 'HUD: words', pickIds(/^w-/), 520, -40);
+G('g-shows', 'HUD: what is shown', pickIds(/^v-/), 520, 160);
+G('g-motion', 'Motion', pickIds(/^(a[0-9]+|o[0-9]+|(moveto|rotateto)[A-Z].*)$/), 520, 360);
+G('g-sound', 'Sound', pickIds(/^(ears|s-.*|flash)$/), 520, 560);
 
 // ---- the HUD: all of it fits a phone held upright (390 px)
 const text = (id, anchor, x, y, w, h, label, style = {}, extra = {}) => ({ id, kind: 'text', anchor, x, y, w, h, z: 2, label, style: { color: INK, align: 'center', size: 15, ...style }, ...extra });
 const panel = (id, anchor, x, y, w, h, style = {}) => ({ id, kind: 'panel', anchor, x, y, w, h, z: 1, label: '', style: { bg: CARD, radius: 22, border: LINE, ...style } });
-const button = (id, anchor, x, y, w, h, label, style = {}) => ({ id, kind: 'button', anchor, x, y, w, h, z: 3, label, enabled: true, style: { size: 17, weight: '600', align: 'center', bg: '#f0b46c', color: '#1b2436', border: '#ffd9a0', radius: 16, ...style } });
+const hudButton = (id, anchor, x, y, w, h, label, style = {}) => ({ id, kind: 'button', anchor, x, y, w, h, z: 3, label, enabled: true, style: { size: 17, weight: '600', align: 'center', bg: '#f0b46c', color: '#1b2436', border: '#ffd9a0', radius: 16, ...style } });
 const quiet = { size: 13, weight: '500', bg: 'rgba(12, 24, 44, 0.62)', color: SOFT, border: LINE, radius: 14 };
+/** a switch: a button with no words of its own, and the words for on and off over it */
+const onOff = (id, label, x, y, w, h) => [hudButton('sw-' + id, 'bottom-center', x, y, w, h, '\u00a0', quiet), ...['on', 'off'].map((o) => text(id + '-' + o, 'bottom-center', x, y, w, h, label + ': ' + o, { size: 12, weight: '500', color: SOFT }, { z: 4 }))];
 const TAP = { size: 34, weight: '700', bg: 'rgba(246, 239, 226, 0.94)', color: '#1b2436', border: '#ffd9a0', radius: 20 };
 const screens = [
 	{
@@ -323,33 +458,33 @@ const screens = [
 		elements: [
 			text('title', 'top-center', 0, 92, 360, 64, 'First Tide', { size: 52, weight: '600', color: '#fff4e0' }),
 			text('subtitle', 'top-center', 0, 160, 330, 50, 'A baby turtle, a quiet beach and a long way to swim. One letter is one step.', { size: 17, color: '#f4e3cc' }, { wrap: true }),
-			button('start-btn', 'bottom-center', 0, 122, 240, 58, 'Begin', { size: 20 }),
+			hudButton('start-btn', 'bottom-center', 0, 122, 240, 58, 'Begin', { size: 20 }),
 			text('menu-hint', 'bottom-center', 0, 78, 350, 34, 'Type, or tap the letters. There is no timer.', { size: 13, color: '#e8dccb' }, { wrap: true }),
-			button('sw-voice2', 'bottom-center', -66, 28, 124, 40, 'Voice: on', quiet),
-			button('sw-music2', 'bottom-center', 66, 28, 124, 40, 'Music: on', quiet)
+			...onOff('voice2', 'Voice', -66, 28, 124, 40), ...onOff('music2', 'Music', 66, 28, 124, 40)
 		]
 	},
 	{
 		id: 'play', name: 'Play', showWhile: 'playing', input: 'menu',
 		elements: [
 			// Enter and Space press the first button that shows: Keep going on a fact, else the harmless switch
-			button('cont-btn', 'bottom-center', 0, 80, 190, 48, 'Keep going'),
-			button('sw-tap', 'bottom-center', 0, 20, 116, 36, 'Tap letters: on', { ...quiet, size: 12 }),
-			text('place', 'top-center', 0, 58, 340, 24, '', { size: 14, weight: '500', color: '#fbeedb' }),
+			hudButton('cont-btn', 'bottom-center', 0, 80, 190, 48, 'Keep going'),
+			...onOff('tap', 'Tap letters', 0, 20, 116, 36),
+			...['The nest', 'The beach, away from the dunes', 'The beach, down to the water', 'Into the water', 'The first swim', 'Out to the open ocean'].map((t, i) => text('place-' + (i + 1), 'top-center', 0, 58, 340, 24, t, { size: 14, weight: '500', color: '#fbeedb' })),
 			{ id: 'progress', kind: 'bar', anchor: 'top-center', x: 0, y: 86, w: 240, h: 7, z: 2, label: '', min: 0, max: 100, value: 0, style: { color: GLOW, bg: 'rgba(12, 24, 44, 0.5)', radius: 4 } },
 			panel('key-card', 'bottom-center', 0, 176, 116, 106, { radius: 26 }),
 			text('letter', 'bottom-center', 0, 196, 116, 78, '', { size: 62, weight: '700', color: '#fff4e0' }),
-			text('coming', 'bottom-center', 0, 180, 116, 18, '', { size: 13, weight: '500', color: '#9fb3c8' }),
+			...[1, 2, 3].map((i) => text('next' + i, 'bottom-center', (i - 2) * 20, 180, 20, 18, '', { size: 13, weight: '500', color: '#9fb3c8' })),
 			panel('word-card', 'bottom-center', 0, 180, 340, 92, { radius: 26 }),
 			{ id: 'word', kind: 'richtext', anchor: 'bottom-center', x: 0, y: 198, w: 340, h: 60, z: 2, label: '', style: { size: 42, weight: '600', color: '#fff4e0', align: 'center' } },
-			text('hint', 'bottom-center', 0, 149, 350, 24, '', { size: 15, color: '#fbeedb' }),
-			...['A', 'B', 'C', 'D'].map((l, i) => button('tap' + l, 'bottom-center', -132 + i * 88, 66, 80, 78, '', TAP)),
-			button('sw-voice', 'bottom-center', -112, 20, 100, 36, 'Voice: on', quiet),
-			button('sw-music', 'bottom-center', 112, 20, 100, 36, 'Music: on', quiet),
+			...['Type the letter, or tap it', 'Each right letter is one step', 'Now whole words', 'Not yet. Try again', 'A small slide back. Try again', 'Resting at the checkpoint. Try again'].map((t, i) => text('hint-' + (i + 1), 'bottom-center', 0, 149, 350, 24, t, { size: 15, color: '#fbeedb' })),
+			...['A', 'B', 'C', 'D'].map((l, i) => hudButton('tap' + l, 'bottom-center', -132 + i * 88, 66, 80, 78, '', TAP)),
+			...onOff('voice', 'Voice', -112, 20, 100, 36), ...onOff('music', 'Music', 112, 20, 100, 36),
 			panel('fact-card', 'bottom-center', 0, 66, 356, 256),
-			text('fact-title', 'bottom-center', 0, 276, 320, 34, '', { size: 21, weight: '600', color: GLOW }),
-			text('fact-text', 'bottom-center', 0, 160, 316, 114, '', { size: 17, color: INK }, { wrap: true }),
-			text('fact-source', 'bottom-center', 0, 136, 320, 20, '', { size: 12, color: '#9fb3c8' })
+...['sand', 'light', 'ocean'].flatMap((k, i) => [
+				text(`fact${i + 1}-title`, 'bottom-center', 0, 276, 320, 34, facts[k].title, { size: 21, weight: '600', color: GLOW }),
+				text(`fact${i + 1}-text`, 'bottom-center', 0, 160, 316, 114, facts[k].text, { size: 17 }, { wrap: true }),
+				text(`fact${i + 1}-source`, 'bottom-center', 0, 136, 320, 20, 'Source: ' + facts[k].source, { size: 12, color: '#9fb3c8' })
+			])
 		]
 	},
 	{
@@ -365,7 +500,7 @@ const screens = [
 			// donate-text (or a button here when the app can open a web page). The game itself takes no money.
 			panel('donate-place', 'bottom-center', 0, 138, 316, 58, { bg: 'rgba(240, 180, 108, 0.12)', border: '#f0b46c', radius: 14 }),
 			text('donate-text', 'bottom-center', 0, 140, 296, 54, 'To do more, look up a sea turtle group near you. This game takes no money.', { size: 14, color: GLOW }, { wrap: true }),
-			button('again-btn', 'bottom-center', 0, 74, 220, 50, 'Hatch again'),
+			hudButton('again-btn', 'bottom-center', 0, 74, 220, 50, 'Hatch again'),
 			text('end-facts', 'bottom-center', 0, 26, 330, 38, 'Facts: fisheries.noaa.gov/species/green-turtle and /loggerhead-turtle', { size: 12, color: '#9fb3c8' }, { wrap: true })
 		]
 	}
