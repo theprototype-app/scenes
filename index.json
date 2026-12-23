@@ -304,6 +304,23 @@
 	],
 	"examples": [
 		{
+			"slug": "harbour",
+			"title": "Harbour",
+			"description": "A moored sailing boat, a crane, an awning and bunting in one wind. Press the red button for a storm, or drag the boat and feel the ropes hold",
+			"author": "theprototype",
+			"license": "CC0-1.0",
+			"tags": [
+				"cloth",
+				"rope",
+				"wind",
+				"water",
+				"showcase"
+			],
+			"bytes": 47983,
+			"scene": "examples/harbour/scene.tpscene",
+			"thumb": "examples/harbour/thumb.webp"
+		},
+		{
 			"slug": "aquarium",
 			"title": "Aquarium",
 			"description": "A reef tank: clownfish, blue tangs and angelfish swimming with the motion nodes (Follow Path, Wander, Body Wave) among coral, plants and an air stone",
