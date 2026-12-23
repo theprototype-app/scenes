@@ -172,7 +172,10 @@ N('gResume', 'setgamestate', 'Continue', 300, -500, { state: 'playing', outcome:
 wire(bBack, 'gResume', 'trigger');
 N('gPlaying', 'setgamestate', 'Start', 300, -420, { state: 'playing', outcome: '', reset: false });
 wire(start, 'gPlaying', 'trigger');
-const clock = node(N('clock', 'time', 'Clock', 100, 0, { mode: 't', rate: 1 }));
+// moves are timed on the game's own clock: it stands still in a pause, and reads the same in the rules (which the app
+// runs on real time) and in the motion (which it runs on time without pauses). 0 at the title, from 0 again on Begin
+const clock = node(N('clock', 'gametime', 'Game time', 100, 0, { read: 'elapsed', length: 60 }));
+const wall = node(N('wall', 'time', 'Clock', 100, 60, { mode: 't', rate: 1 })); // for the seed and for what never stops
 
 // the switches; a real key puts the big tap buttons away
 const keys = LETTERS.map((l) => node(N('key' + l, 'keypress', 'Key ' + l, -760, 0, { code: 'Key' + l, edge: 'down', pulse: 20, action: 'Type ' + l }))); // a pulse longer than anyone holds a key: a held key is one press
@@ -258,7 +261,7 @@ set(PRESS, {
 const each = (n, label) => { const w = when(M.mod(n, 2), label); return [w.on, w.off]; };
 const RIGHT = each(right, 'A right letter'), WRONG = each(wrong, 'A wrong letter');
 const hatched = when(is2, 'The egg breaks').on, end3 = when(is35, 'The first stretch is done').on, end5 = when(is6, 'The water is near').on, end7 = when(is75, 'The first swim is done').on, end9 = when(isHome, 'Open water').on;
-set(start, { ph: 1, k: 0, ok: 2, fx: 0, tx: 0, t0: 0, du: 1, sd: M.floor(M.mod(M.mul(clock, 97), 997)) }, 'Begin');
+set(start, { ph: 1, k: 0, ok: 2, fx: 0, tx: 0, t0: 0, du: 1, sd: M.floor(M.mod(M.mul(wall, 97), 997)) }, 'Begin');
 set(home, { ph: 0, k: 0, ok: 2, fx: 0, tx: 0, t0: 0, du: 1 }, 'Arrive');
 set(paused, { pz: 1 }, 'Paused'); set(unpaused, { pz: 0 }, 'Goes on');
 const walk = later(hatched, 1.7, 'The turtle leaves the nest', fresh), fact1 = later(hatched, 4.4, 'Fact 1', fresh), fact2 = later(end3, 1.2, 'Fact 2', fresh), fact3 = later(end7, 1.6, 'Fact 3', fresh);
@@ -384,7 +387,7 @@ sway('Looks about', 'Turtle head', 'rotation', 'y', 13, 9);
 sway('Nods', 'Turtle head', 'rotation', 'z', 3, 5.7);
 
 // the swim: the same idea, and it goes on gently by itself
-const beat = calc('add', calc('mul', x, 2.6), calc('mul', clock, 1.5));
+const beat = calc('add', calc('mul', x, 2.6), calc('mul', wall, 1.5));
 const w = calc('sin', beat), wNo = calc('neg', w), wLate = calc('sin', calc('sub', beat, 0.8)), wLateNo = calc('neg', wLate), wBack = calc('sin', calc('add', beat, 1.2)), wBackNo = calc('neg', wBack);
 go('Through the water', 'Turtle at sea', [100, 0, 0], x100);
 sway('Rises and falls', 'Turtle at sea', 'position', 'y', 0.09, 7.9);
@@ -582,7 +585,7 @@ const main = builder.done();
 const pickIds = (re) => main.nodes.filter((n) => re.test(n.id) && n.type !== 'group' && n.type !== 'note').map((n) => n.id);
 G('g-keys', 'Letter keys', pickIds(/^key[A-Z]/), 0, -40);
 G('g-buttons', 'Buttons and switches', pickIds(/^(b-|is-|lang$|keepLang$)/), 0, 160);
-G('g-game', 'Start, end and camera', pickIds(/^(gPlaying|gOver|gResume|arrive|arriveMe|toMenu|paused|unpaused|leftMe|look|lookSea|clock)$/), 0, 360);
+G('g-game', 'Start, end and camera', pickIds(/^(gPlaying|gOver|gResume|arrive|arriveMe|toMenu|paused|unpaused|leftMe|look|lookSea|clock|wall)$/), 0, 360);
 G('g-memory', 'What the game remembers', pickIds(/^(v_|set|snapshot)/), 260, -40);
 G('g-rules', 'The rules: Math, Compare, tables', pickIds(/^(m|t|w|c|d|say)[0-9]+$/), 260, 160);
 G('g-words', 'HUD: words', pickIds(/^w-/), 520, -40);
