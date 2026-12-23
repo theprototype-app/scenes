@@ -135,4 +135,8 @@ shot('word', 2.2, (t) => [[74, 0], [78, 0.11], [81, 0.22]].reduce((a, [n, d]) =>
 { const lp = chain(highpass(350), lowpass(1500)); shot('slide', 0.55, (t) => lp(rnd() * 2 - 1) * Math.sin(Math.min(1, t / 0.5) * Math.PI) * 1.6 + 0.5 * Math.sin(2 * Math.PI * (175 - 60 * t) * t) * Math.exp(-t / 0.12), 0.35); }
 { const lp = chain(highpass(1200), lowpass(6000)); shot('crack', 0.3, (t) => lp(rnd() * 2 - 1) * (Math.exp(-t / 0.012) + 0.7 * (t > 0.06 ? Math.exp(-(t - 0.06) / 0.01) : 0) + 0.4 * (t > 0.13 ? Math.exp(-(t - 0.13) / 0.02) : 0)) + 0.25 * Math.sin(2 * Math.PI * 620 * t) * Math.exp(-t / 0.02), 0.5); }
 { const lp = lowpass(2400); const lp2 = lowpass(700); shot('splash', 2.6, (t) => { const v = rnd() * 2 - 1; return lp(v) * Math.min(1, t / 0.12) * Math.exp(-t / 0.5) + lp2(v) * 2.2 * Math.min(1, t / 0.4) * Math.exp(-t / 0.8); }, 0.6); }
+// a gull: three falling calls, each a buzzy glide
+shot('cry', 1.9, (t) => { let v = 0; for (const [s, d, f] of [[0, 0.5, 1500], [0.55, 0.42, 1420], [1.02, 0.6, 1320]]) { const u = (t - s) / d; if (u < 0 || u > 1) continue; const ph = 2 * Math.PI * f * d * (u + 0.16 * Math.sin(Math.PI * Math.min(1, u * 1.4)) - 0.2 * u * u); v += Math.sin(Math.PI * u) ** 0.6 * (Math.sin(ph) + 0.5 * Math.sin(2 * ph + 0.4) + 0.28 * Math.sin(3 * ph)) * (0.8 + 0.2 * Math.sin(t * 260)); } return v; }, 0.4);
+// a heart, for when something is near: a loop of 0.9 s beats
+shot('heart', 1.8, (t) => { let v = 0; for (const s of [0, 0.26, 0.9, 1.16]) { const u = t - s; if (u >= 0) v += Math.sin(2 * Math.PI * (62 - 60 * Math.min(0.3, u)) * u) * Math.exp(-u / 0.07) * Math.min(1, u / 0.008); } return v; }, 0.8);
 console.log('audio written to', OUT);

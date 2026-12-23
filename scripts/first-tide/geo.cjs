@@ -14,13 +14,30 @@ const noise = (x, y) => {
 const fbm = (x, y) => noise(x, y) * 0.55 + noise(x * 2.1 + 5, y * 2.1) * 0.28 + noise(x * 4.3, y * 4.3 + 9) * 0.17;
 
 class Mesh {
-	constructor() { this.p = []; this.c = []; this.i = []; }
-	v(x, y, z, col) { this.p.push(x, y, z); this.c.push(...col); return this.p.length / 3 - 1; }
+	constructor() { this.p = []; this.c = []; this.i = []; this.t = []; }
+	v(x, y, z, col, uv) { this.p.push(x, y, z); this.c.push(...col); this.t.push(...(uv ?? [0, 0])); if (uv) this.uv = true; return this.p.length / 3 - 1; }
 	quad(a, b, c, d) { this.i.push(a, b, c, a, c, d); }
-	/** rows x cols grid from fn(u, v) -> [x, y, z, colour] */
+	/** an empty mesh turned and moved, added to this one @param {(p: number[]) => number[]} place */
+	add(other, place) {
+		const s = this.p.length / 3;
+		for (let k = 0; k < other.p.length; k += 3) this.p.push(...place(other.p.slice(k, k + 3)));
+		this.c.push(...other.c); this.t.push(...other.t); this.uv ||= other.uv;
+		for (const i of other.i) this.i.push(i + s);
+		return this;
+	}
+	/** a box from corner to corner, its top a little lighter */
+	box(cx, cy, cz, w, h, d, col, turn = 0) {
+		const ca = Math.cos(turn), sa = Math.sin(turn), P = (x, y, z) => [cx + x * ca + z * sa, cy + y, cz - x * sa + z * ca];
+		for (const [o, a, b, k] of [[[1, 0, 0], [0, 1, 0], [0, 0, -1], 0.9], [[-1, 0, 0], [0, 1, 0], [0, 0, 1], 0.8], [[0, 1, 0], [0, 0, -1], [1, 0, 0], 1.12], [[0, -1, 0], [0, 0, 1], [1, 0, 0], 0.6], [[0, 0, 1], [0, 1, 0], [1, 0, 0], 1], [[0, 0, -1], [0, 1, 0], [-1, 0, 0], 0.75]]) {
+			const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s, t]) => { const p = [0, 1, 2].map((i) => (o[i] + a[i] * t + b[i] * s) * [w, h, d][i] * 0.5); return this.v(...P(...p), col.map((c) => c * k)); });
+			this.quad(...q); this.flat = true;
+		}
+		return this;
+	}
+	/** rows x cols grid from fn(u, v) -> [x, y, z, colour, uv?] */
 	grid(nu, nv, fn) {
 		const s = this.p.length / 3;
-		for (let a = 0; a <= nu; a++) for (let b = 0; b <= nv; b++) { const [x, y, z, col] = fn(a / nu, b / nv); this.v(x, y, z, col); }
+		for (let a = 0; a <= nu; a++) for (let b = 0; b <= nv; b++) { this.v(...fn(a / nu, b / nv)); }
 		for (let a = 0; a < nu; a++) for (let b = 0; b < nv; b++) { const k = s + a * (nv + 1) + b; this.quad(k, k + 1, k + nv + 2, k + nv + 1); }
 		return this;
 	}
@@ -28,7 +45,8 @@ class Mesh {
 		const n = new Float64Array(this.p.length);
 		const P = (k) => [this.p[k * 3], this.p[k * 3 + 1], this.p[k * 3 + 2]];
 		// normals are averaged over points that share a place, so a closed grid has no seam
-		const key = (k) => P(k).map((v) => Math.round(v * 5e3)).join();
+		// (a mesh with boxes in it keeps the hard edges: points then share only within one face)
+		const key = (k) => (this.flat ? k : P(k).map((v) => Math.round(v * 5e3)).join());
 		const sum = new Map();
 		for (let t = 0; t < this.i.length; t += 3) {
 			const [a, b, c] = [P(this.i[t]), P(this.i[t + 1]), P(this.i[t + 2])];
@@ -44,7 +62,8 @@ class Mesh {
 				attributes: {
 					position: { itemSize: 3, type: 'Float32Array', array: r(this.p, 4), normalized: false },
 					normal: { itemSize: 3, type: 'Float32Array', array: r(n, 3), normalized: false },
-					color: { itemSize: 3, type: 'Float32Array', array: r(this.c, 3), normalized: false }
+					color: { itemSize: 3, type: 'Float32Array', array: r(this.c, 3), normalized: false },
+					...(this.uv ? { uv: { itemSize: 2, type: 'Float32Array', array: r(this.t, 4), normalized: false } } : {})
 				},
 				index: { type: 'Uint32Array', array: this.i }
 			}
@@ -63,89 +82,80 @@ const sandAt = (x, z) => {
 	let y = path(x) + (fbm(x * 0.9, z * 0.9) - 0.5) * 0.16 * (0.12 + off) * (1 - smooth(8, 12, x) * 0.7) + off * 0.12 * (1 - smooth(4, 12, x));
 	y += back * (2.2 + fbm(x * 0.35, z * 0.3) * 1.9) + smooth(9, 26, Math.abs(z)) * (1 - smooth(2, 13, x)) * (0.5 + fbm(z * 0.2, x * 0.2) * 1.4);
 	const nest = Math.hypot(x, z); // a shallow bowl with a soft rim
-	y += -0.2 * Math.exp(-((nest / 0.62) ** 4)) + 0.07 * Math.exp(-(((nest - 0.95) / 0.28) ** 2));
+	y += -0.24 * Math.exp(-((nest / 0.72) ** 4)) + 0.08 * Math.exp(-(((nest - 1.05) / 0.28) ** 2));
 	const wet = smooth(9.3, 11.6, x + (fbm(z * 0.35, 2) - 0.5) * 3.4);
-	const grain = 0.9 + noise(x * 6, z * 6) * 0.2;
-	return [x, y, z, mixc(mixc(lin(0xd9bf98), lin(0xc7a781), fbm(x * 0.5, z * 0.5)), lin(0x5f5a61), wet * 0.85).map((c) => c * grain)];
+	return [x, y, z, mixc([1, 1, 1], [0.6, 0.52, 0.56], wet * 0.8).map((c) => c * (0.92 + fbm(x * 0.5, z * 0.5) * 0.16)), [x / 2, z / 2]];
 };
 const side = (v) => { const zz = v * 2 - 1; return Math.sign(zz) * Math.abs(zz) ** 2 * 34; };
 /** rows of sand from the dunes to under the sea, close together where the water meets it */
-const ROWS = [...Array(38).keys()].map((k) => -16 + k * 0.52).concat([...Array(70).keys()].map((k) => 3.8 + k * 0.16), [...Array(16).keys()].map((k) => 15.2 + k * 0.6));
-G.sand = () => new Mesh().grid(ROWS.length - 1, 130, (u, v) => sandAt(ROWS[Math.round(u * (ROWS.length - 1))], side(v)));
+const ROWS = [...Array(30).keys()].map((k) => -16 + k * 0.66).concat([...Array(56).keys()].map((k) => 3.8 + k * 0.2), [...Array(16).keys()].map((k) => 15.2 + k * 0.6));
+G.sand = () => new Mesh().grid(ROWS.length - 1, 92, (u, v) => sandAt(ROWS[Math.round(u * (ROWS.length - 1))], side(v)));
 /** the same sand between the tide lines: the sheet each wave draws on */
-G.swash = () => new Mesh().grid(38, 130, (u, v) => { const [x, y, z] = sandAt(ROWS[68 + Math.round(u * 38)], side(v)); return [x, y, z, [1, 1, 1]]; });
+G.swash = () => new Mesh().grid(30, 92, (u, v) => { const [x, y, z] = sandAt(ROWS[54 + Math.round(u * 30)], side(v)); return [x, y, z, [1, 1, 1]]; });
 G.shafts = () => {
 	const m = new Mesh();
 	for (let k = 0; k < 13; k++) { const x = -6 + k * 3.1 + rnd() * 1.6, w = 0.35 + rnd() * 0.9, z = -2.4 - rnd() * 6; m.grid(1, 2, (u, v) => { const c = v === 0.5 ? 1 : 0; return [x + u * 2.6 + (v - 0.5) * w * 1.7 * (1.6 - u * 0.8), -0.5 + u * 6.9, z, [c, c, c]]; }); }
 	return m;
 };
 
-// the shell: a teardrop dome; scutes are the cells of a few seed points, their edges drawn darker
+// ---- the turtle. Its colours are pictures (bake.cjs); the shapes carry where on the picture each point lies
+const WHITE = [1, 1, 1];
+/** the outline of the shell seen from above: a drop, rounder in front */
+const plan = (r, a) => { const c = Math.cos(a), s = Math.sin(a); return [r * 0.37 * c * (c > 0 ? 0.94 : 1.06), r * 0.3 * s * (1 - 0.22 * Math.max(0, -c) ** 2)]; };
 G.shell = () => {
-	const seeds = [[-0.27, 0], [-0.13, 0], [0.01, 0], [0.15, 0], [0.27, 0]];
-	for (const s of [-1, 1]) seeds.push([-0.2, s * 0.13], [-0.06, s * 0.17], [0.09, s * 0.17], [0.22, s * 0.13]);
 	const m = new Mesh();
-	const place = (r, a) => {
-		const c = Math.cos(a), s = Math.sin(a);
-		return [r * 0.36 * c * (c > 0 ? 0.95 : 1.05), r * 0.28 * s * (1 - 0.2 * Math.max(0, -c) ** 2)];
-	};
-	m.grid(26, 64, (u, v) => {
-		const r = u ** 0.9, a = v * Math.PI * 2, [x, z] = place(r, a);
-		const d = seeds.map(([sx, sz]) => Math.hypot(x - sx, z - sz)).sort((p, q) => p - q);
-		const edge = 1 - smooth(0.004, 0.024, d[1] - d[0]);
-		const rim = smooth(0.86, 0.93, r);
-		const y = 0.17 * Math.sqrt(Math.max(0, 1 - r ** 2.3)) + (1 - rim) * (0.012 - edge * 0.014) + 0.012 * Math.exp(-((z / 0.03) ** 2)) * (1 - rim);
-		const col = mixc(mixc(lin(0x4d6b6d), lin(0x74938a), smooth(0.09, 0, d[0])), lin(0x243a42), edge * 0.85);
-		return [x, y, z, mixc(col, lin(0xf0e6cf), rim)];
+	m.grid(30, 72, (u, v) => {
+		const r = u ** 0.88, a = v * Math.PI * 2, [x, z] = plan(r, a), flare = smooth(0.8, 1, r);
+		const y = 0.2 * Math.max(0, 1 - r ** 2.25) ** 0.62 + 0.016 * Math.exp(-((z / 0.035) ** 2)) * (1 - r) + flare * 0.012 * Math.sin(a * 11) - flare * 0.02;
+		return [x, y, z, WHITE, [0.5 + r * Math.cos(a) * 0.49, 0.5 + r * Math.sin(a) * 0.49]];
 	});
-	m.grid(8, 64, (u, v) => { const r = 1 - u, [x, z] = place(r, v * Math.PI * 2); return [x, -0.055 * Math.sqrt(1 - r * r), z, lin(0xf2e4c4)]; });
+	m.grid(8, 72, (u, v) => { const r = 1 - u, [x, z] = plan(r, v * Math.PI * 2); return [x, -0.02 - 0.075 * Math.sqrt(Math.max(0, 1 - r ** 2.6)), z, WHITE, [0.02 + r * 0.03, 0.02 + v * 0.03]]; });
 	return m;
 };
-/** a flipper reaching out along +z, swept back along -x; it hangs on its shoulder at the origin */
-const flipper = (len, wide, sweep) => () => {
-	const m = new Mesh();
-	m.grid(14, 16, (u, v) => {
-		const a = v * Math.PI * 2, w = wide * (0.55 + 0.75 * Math.sin(Math.PI * Math.min(1, u * 0.86 + 0.12))) * (1 - smooth(0.72, 1, u) * 0.92);
-		const cx = -sweep * u * u, th = 0.034 * (1 - u * 0.7), droop = -0.055 * u * u;
-		const e = Math.cos(a);
-		const pale = smooth(0.62, 0.95, Math.abs(e));
-		const spots = noise(u * 9 + 3, e * 2.4 + 8) > 0.5 ? 1 : 0;
-		return [cx + e * w, Math.sin(a) * th + droop, u * len, mixc(mixc(lin(0x39545b), lin(0x5f8280), spots * 0.6), lin(0xf0e6cf), pale)];
-	});
-	return m;
-};
-G.flipperFront = flipper(0.35, 0.098, 0.15); // from the elbow out
-G.flipperBack = flipper(0.23, 0.088, 0.09);
-/** shoulder to elbow: short, thick and rounded */
-G.arm = () => new Mesh().grid(12, 16, (u, v) => {
-	const a = v * Math.PI * 2, r = Math.sqrt(Math.max(0, 1 - ((u - 0.5) * 2) ** 4)), e = Math.cos(a);
-	return [e * 0.072 * r, Math.sin(a) * 0.046 * r, -0.05 + u * 0.24, mixc(mixc(lin(0x39545b), lin(0x5f8280), noise(u * 5, e * 2 + 4) > 0.5 ? 0.6 : 0), lin(0xf0e6cf), smooth(0.8, 1, Math.abs(e)) * 0.6)];
+/** the forearm-to-tip blade, reaching along +z from the elbow, swept back */
+const flipper = (len, wide, sweep, cols = 22) => () => new Mesh().grid(20, cols, (u, v) => {
+	const a = v * Math.PI * 2, e = Math.cos(a), w = wide * (0.62 + 0.62 * Math.sin(Math.PI * Math.min(1, u * 0.8 + 0.1))) * Math.sqrt(Math.max(0, 1 - Math.max(0, (u - 0.62) / 0.38) ** 2.4));
+	const th = 0.036 * (1 - u * 0.62), fold = Math.abs(e) ** 1.4;
+	return [-sweep * u ** 1.7 + e * w, Math.sin(a) * th * (1 - fold * 0.55) - 0.05 * u * u, u * len, WHITE, [0.04 + u * 0.94, 0.5 + e * 0.5]];
 });
+G.flipperFront = flipper(0.4, 0.105, 0.17);
+G.flipperBack = flipper(0.25, 0.092, 0.08);
+/** shoulder to elbow: short, thick and rounded */
+G.arm = () => new Mesh().grid(14, 18, (u, v) => {
+	const a = v * Math.PI * 2, r = Math.sqrt(Math.max(0, 1 - ((u - 0.5) * 2) ** 4));
+	return [Math.cos(a) * 0.082 * r, Math.sin(a) * 0.056 * r, -0.06 + u * 0.27, WHITE, [0.1 + u * 0.4, 0.5 + Math.cos(a) * 0.36]];
+});
+G.head = () => new Mesh().grid(36, 48, (u, v) => {
+	const t = u * Math.PI, a = (v - 0.5) * 2 * Math.PI, X = -Math.cos(t), r = Math.sin(t), y = r * Math.cos(a), z = r * Math.sin(a);
+	const snout = smooth(0.35, 1, X), cheek = Math.exp(-(((X + 0.1) / 0.55) ** 2)), low = Math.max(0, -y);
+	return [X * 0.17 + snout * 0.028, y * (0.142 - snout * 0.03) + (1 - snout) * 0.012 - snout * 0.02 - low * 0.012, z * (0.135 + cheek * 0.012 - snout * 0.03), WHITE, [u, v]];
+});
+/** neck: from the shell to the head, along +x */
+G.neck = () => new Mesh().grid(10, 24, (u, v) => { const a = (v - 0.5) * 2 * Math.PI, r = 0.098 - u * 0.012 + 0.008 * Math.sin(u * 14); return [-0.24 + u * 0.2, r * Math.cos(a) * 0.95 - 0.035 + u * 0.02, r * Math.sin(a) * 1.05, WHITE, [0.2 + u * 0.22, v]]; });
+G.tail = () => new Mesh().grid(8, 12, (u, v) => { const a = (v - 0.5) * 2 * Math.PI, r = 0.036 * (1 - u) ** 0.8; return [-u * 0.14, r * Math.cos(a) - u * 0.02, r * Math.sin(a), WHITE, [0.1 + u * 0.6, v]]; });
+/** an eye looking along +z, and the lid that sits over its upper third */
+G.eye = () => new Mesh().grid(18, 28, (u, v) => { const t = u * Math.PI, a = -v * Math.PI * 2, s = Math.sin(t), q = Math.min(0.5, (t / Math.PI) * 1.02); return [s * Math.cos(a) * 0.056, s * Math.sin(a) * 0.058, Math.cos(t) * 0.044, WHITE, [0.5 + Math.cos(a) * q, 0.5 + Math.sin(a) * q]]; });
+G.lid = () => new Mesh().grid(10, 28, (u, v) => { const lift = 0.62 + u * 1.0, a = v * Math.PI, y = Math.sin(lift * 1.0), k = Math.cos(lift * 1.0) * 1.0; return [Math.cos(a) * 0.064 * Math.max(0.05, k) * 1.0 * 1.12, y * 0.066, Math.sin(a) * 0.056 * Math.max(0.05, k) * 1.12, WHITE, [0.35 + u * 0.2, 0.4 + v * 0.2]]; });
+/** the lid shut: a cap over the whole front */
+G.lidShut = () => new Mesh().grid(10, 28, (u, v) => { const t = u * Math.PI * 0.62, a = v * Math.PI * 2, s = Math.sin(t); return [s * Math.cos(a) * 0.061, s * Math.sin(a) * 0.063, Math.cos(t) * 0.049, WHITE, [0.4 + u * 0.12, 0.42 + v * 0.16]]; });
 /** a strip over the crawl; its shader presses the marks into it */
 G.tracks = () => new Mesh().grid(80, 12, (u, v) => { const [x, y, z] = sandAt(0.4 + u * 11.4, (v - 0.5) * 1.5); return [x, y, z, [1, 1, 1]]; });
-G.head = () => new Mesh().grid(20, 24, (u, v) => {
-	const t = u * Math.PI, a = v * Math.PI * 2;
-	const x = -Math.cos(t), r = Math.sin(t);
-	const y = r * Math.cos(a), z = r * Math.sin(a);
-	const beak = smooth(0.55, 1, x);
-	const plate = noise(x * 7 + 4, z * 7 + 4 + y * 3) > 0.52 ? 1 : 0;
-	const col = mixc(mixc(lin(0x3f5c62), lin(0x6b8f8a), plate * 0.5), lin(0xf0e6cf), smooth(0.05, -0.35, y));
-	return [x * 0.125 + beak * 0.012, y * 0.098 * (1 - beak * 0.22) - beak * 0.012, z * 0.1 * (1 - beak * 0.25), col];
+// ---- the egg that hatches: a bowl that stays and seven pieces that come off, all cut from one shape
+const EGG = [0.4, 0.62], eggCol = (v, t) => lin(0xf6ead6).map((c, i) => c * (0.9 + noise(v * 40, t * 9) * 0.14) * (i === 2 ? 0.97 : 1));
+const tear = (v) => { const k = (((v % 1) + 1) % 1) * 21; return 1.32 + (Math.abs((k % 1) - 0.5) * 2 - 0.5) * (0.16 + 0.14 * hash(Math.floor(k) % 21, 3)); };
+const eggPart = (from, to, t0, t1, cols) => new Mesh().grid(12, cols, (u, v) => {
+	const a = (from + (to - from) * v) * Math.PI * 2, A = t0(from + (to - from) * v), B = t1(from + (to - from) * v), t = A + (B - A) * u;
+	return [Math.sin(t) * Math.cos(a) * EGG[0], Math.cos(t) * EGG[1], Math.sin(t) * Math.sin(a) * EGG[0], eggCol(v * (to - from) + from, t)];
 });
-/** half an egg with a torn edge; the two halves fit */
-const egg = (top) => () => new Mesh().grid(16, 40, (u, v) => {
-	const a = v * Math.PI * 2, k = v * 13;
-	const zig = Math.abs((k % 1) - 0.5) * 2;
-	const tear = 0.1 + (zig - 0.5) * (0.24 + 0.16 * hash(Math.floor(k) % 13, 3)) * 0.9;
-	const edge = Math.PI / 2 - tear;
-	const t = top ? u * edge : edge + u * (Math.PI - edge);
-	const r = 0.27, y = Math.cos(t);
-	const col = lin(0xf3e9d8).map((c) => c * (0.93 + noise(v * 30, t * 6) * 0.1));
-	const x = Math.sin(t) * Math.cos(a) * r, z = Math.sin(t) * Math.sin(a) * r;
-	return top ? [z, y * r * 1.1, x, col] : [z, y * r * 1.1, x, col];
+const crown = (v) => { const k = (((v % 1) + 1) % 1) * 9; return 0.52 + (Math.abs((k % 1) - 0.5) * 2 - 0.5) * 0.2; };
+G.eggBowl = () => eggPart(0, 1, tear, () => Math.PI, 84);
+G.eggCrown = () => eggPart(0, 1, () => 0.001, crown, 54);
+for (let i = 0; i < 6; i++) G['eggBit' + i] = () => eggPart(i / 6, (i + 1) / 6, crown, tear, 14);
+/** a crack: a dark zigzag lying on the shell, from the tear up or down */
+for (let i = 0; i < 4; i++) G['crack' + i] = () => new Mesh().grid(9, 1, (u, v) => {
+	const a = (i * 0.27 + 0.02) * Math.PI * 2 + (Math.abs(((u * 4.5) % 1) - 0.5) - 0.25) * 0.42, t = (i % 2 ? 1.0 : 1.25) + (u - 0.5) * (0.75 + 0.2 * hash(i, 1)), w = (v - 0.5) * 0.03 * (1 - Math.abs(u - 0.5) * 1.7), k = 1.004;
+	return [Math.sin(t) * Math.cos(a + w) * EGG[0] * k, Math.cos(t) * EGG[1] * k, Math.sin(t) * Math.sin(a + w) * EGG[0] * k, lin(0x3a2a22)];
 });
-G.eggTop = egg(true);
-G.eggLow = egg(false);
 G.grass = () => {
 	const m = new Mesh();
 	for (let k = 0; k < 420; k++) {
@@ -161,27 +171,14 @@ G.grass = () => {
 	}
 	return m;
 };
-G.stars = () => {
-	const m = new Mesh();
-	for (let k = 0; k < 520; k++) {
-		const a = rnd() * 6.283, e = 0.09 + rnd() ** 0.8 * 1.35, R = 170;
-		const d = [Math.cos(e) * Math.cos(a), Math.sin(e), Math.cos(e) * Math.sin(a)];
-		// fewer and fainter over the dawn (+x)
-		const dawn = clamp(d[0] * 1.2 + 0.25) * (1 - smooth(0.12, 0.7, e));
-		if (rnd() < dawn) continue;
-		const s = (0.13 + rnd() ** 4 * 0.42) * (1 - dawn * 0.5), c = mixc(lin(0xffffff), lin(rnd() < 0.5 ? 0xbcd4ff : 0xffe2c0), rnd()).map((v) => v * mix(0.5, 1, rnd()));
-		const p = d.map((v) => v * R), u = [-Math.sin(a), 0, Math.cos(a)], w = [d[1] * u[2], d[2] * u[0] - d[0] * u[2], -d[1] * u[0]];
-		const q = [[1, 0], [0, 1], [-1, 0], [0, -1]].map(([i, j]) => m.v(...[0, 1, 2].map((n) => p[n] + (u[n] * i + w[n] * j) * s), c));
-		m.quad(...q);
-	}
-	return m;
-};
-/** the sky's inside, coloured by its shader */
-G.sky = () => new Mesh().grid(20, 40, (u, v) => { const e = -0.25 + u * (Math.PI / 2 + 0.25), a = v * 6.2832, R = 200; return [Math.cos(e) * Math.cos(a) * R, Math.sin(e) * R, Math.cos(e) * Math.sin(a) * R, [1, 1, 1]]; });
-G.seabed = () => new Mesh().grid(90, 34, (u, v) => {
-	const x = -14 + u * 62, z = -17 + v * 23;
-	const y = (fbm(x * 0.25, z * 0.25) - 0.5) * 1.5 + Math.sin(x * 2.2 + fbm(x, z) * 5) * 0.035 - smooth(10, 46, x) * 5 + smooth(-6, -17, z) * 0.7;
-	return [x, y, z, mixc(lin(0x4f9aa0), lin(0x2b6f86), fbm(x * 0.4, z * 0.4)).map((c) => c * (0.85 + noise(x * 4, z * 4) * 0.25))];
+/** the sky's inside: its picture runs once round, the sun at the middle (see SUN in world.cjs) */
+G.sky = () => new Mesh().grid(24, 64, (u, v) => { const e = -0.12 + u * (Math.PI / 2 + 0.12), a = (v - 0.5) * 2 * Math.PI + Math.atan2(0.795, 0.6), R = 200; return [Math.cos(e) * Math.cos(a) * R, Math.sin(e) * R, -Math.cos(e) * Math.sin(a) * R, [1, 1, 1], [1 - v, u]]; });
+/** the sea all round, so no camera angle finds an edge */
+G.dome = () => new Mesh().grid(14, 40, (u, v) => { const a = v * Math.PI * 2, R = 27; return [Math.cos(a) * R, -13 + u * 30, Math.sin(a) * R, [1, 1, 1]]; });
+G.seabed = () => new Mesh().grid(110, 50, (u, v) => {
+	const x = -26 + u * 90, z = -27 + v * 40;
+	const y = (fbm(x * 0.25, z * 0.25) - 0.5) * 1.5 + Math.sin(x * 2.2 + fbm(x, z) * 5) * 0.035 - Math.max(0, x - 10) * 0.12 - Math.max(0, x - 34) * 0.1 + smooth(-6, -17, z) * 0.5 - smooth(3, 13, z) * 1.5;
+	return [x, y, z, mixc(lin(0x74b9b4), lin(0x2f7fa0), fbm(x * 0.4, z * 0.4)).map((c) => c * (0.85 + noise(x * 4, z * 4) * 0.25))];
 });
 /** ribbons of kelp around the origin */
 G.kelp = () => {
@@ -193,16 +190,6 @@ G.kelp = () => {
 			return [x0 + Math.sin(u * 3.4 + ph) * 0.22 * u + Math.cos(a) * s, u * h, z0 + Math.cos(u * 2.7 + ph) * 0.16 * u + Math.sin(a) * s, mixc(lin(0x1f5b4c), lin(0x8fae4e), u * 0.9)];
 		});
 	}
-	return m;
-};
-G.coral = () => {
-	const m = new Mesh();
-	const branch = (x, y, z, dx, dy, dz, l, r, n, col) => {
-		m.grid(4, 7, (u, v) => { const a = v * 6.283, rr = r * (1 - u * 0.35); return [x + dx * l * u + Math.cos(a) * rr, y + dy * l * u, z + dz * l * u + Math.sin(a) * rr, mixc(col, lin(0xffe7d0), n === 0 ? u * 0.7 : 0.05)]; });
-		if (!n) return;
-		for (let k = 0; k < 3; k++) { const a = rnd() * 6.28, t = 0.45 + rnd() * 0.4, d = [dx + Math.cos(a) * t, dy * 0.9, dz + Math.sin(a) * t], q = Math.hypot(...d); branch(x + dx * l * 0.94, y + dy * l * 0.94, z + dz * l * 0.94, d[0] / q, d[1] / q, d[2] / q, l * 0.72, r * 0.66, n - 1, col); }
-	};
-	for (let k = 0; k < 4; k++) branch((rnd() - 0.5) * 0.9, 0, (rnd() - 0.5) * 0.5, (rnd() - 0.5) * 0.4, 1, 0, 0.32 + rnd() * 0.14, 0.055, 2, lin([0xe07a6b, 0xe6a15a, 0xb979b8, 0xe07a6b][k]));
 	return m;
 };
 /** nine small fish, all looking along +x */
@@ -223,7 +210,7 @@ G.fish = () => {
 /** a raft of drifting golden seaweed hanging from the surface */
 G.weed = () => {
 	const m = new Mesh();
-	for (let k = 0; k < 230; k++) {
+	for (let k = 0; k < 130; k++) {
 		const a = rnd() * 6.28, q = Math.sqrt(rnd()), x = Math.cos(a) * q * 2.1, z = Math.sin(a) * q * 1.3, y = -rnd() * 0.75 * (1 - q * 0.7);
 		const b = rnd() * 6.28, t = (rnd() - 0.5) * 2, l = 0.2 + rnd() * 0.22, w = 0.035 + rnd() * 0.03, c = mixc(lin(0x8a6a1f), lin(0xe0b450), rnd());
 		m.grid(3, 1, (u, v) => [x + Math.cos(b) * l * u, y + t * l * u * 0.8, z + Math.sin(b) * l * u + (v - 0.5) * 2 * w * Math.sin(Math.PI * (u * 0.9 + 0.08)), c]);
@@ -250,4 +237,4 @@ G.pebbles = () => {
 	}
 	return m;
 };
-module.exports = { G, SEA_Y };
+module.exports = { G, SEA_Y, Mesh, mix, clamp, smooth, lin, mixc, noise, fbm, rnd, sandAt, path };
