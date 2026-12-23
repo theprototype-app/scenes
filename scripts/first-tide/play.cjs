@@ -1,5 +1,6 @@
 // Play First Tide in a scripted browser and check the rules, with real key presses and taps.
-//   CORE_REPO=<core> APP_URL=https://localhost:5391/ SHOTS=<dir> node scripts/first-tide/play.cjs [desktop] [phone]
+//   CORE_REPO=<core> APP_URL=https://localhost:5391/ SHOTS=<dir> node scripts/first-tide/play.cjs [run ...]
+//   runs: calm-desktop calm-phone calm-fold survive-desktop survive-phone survive-fold (all of them without a name)
 //   SCENE=<file.tpscene>  another build of the scene   THROTTLE=6  a CPU six times slower (a mid-range phone)
 // The scene is opened from a file, so its code is code from someone else (the app's own budget for it: 8 ms a
 // frame, three frames over in ten seconds pauses it). `budget` watches that for the whole playthrough.
@@ -13,7 +14,7 @@ const SHOTS = process.env.SHOTS || path.join(require('os').tmpdir(), 'first-tide
 fs.mkdirSync(SHOTS, { recursive: true });
 const SCENE = process.env.SCENE || path.join(root, 'games/first-tide/scene.tpscene');
 const THROTTLE = Number(process.env.THROTTLE || 1);
-const which = process.argv.slice(2).length ? process.argv.slice(2) : ['desktop', 'phone'];
+const which = process.argv.slice(2);
 let bad = 0;
 const check = (ok, what) => { if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + what); };
 
@@ -74,7 +75,8 @@ const tools = (page) => {
 			const eye = String(get(s.cameraPreview?.cameraPreview ?? { subscribe: (f) => (f(null), () => {}) })?.uuid ?? '');
 			const turtle = sea && eye && eye === get(s.objectsGroup).getObjectByName('Sea camera')?.uuid ? sea : get(s.objectsGroup).getObjectByName('Turtle');
 			const shown = [...document.querySelectorAll('#hud-layer .hud-el')].filter((e) => e.offsetParent !== null || e.getClientRects().length).map((e) => ({ t: e.textContent.trim(), b: e.tagName === 'BUTTON', w: getComputedStyle(e).fontSize }));
-			return { x: turtle.position.x, y: turtle.position.y, state: get(s.gameState.gameState)?.state, texts: shown.filter((e) => e.t).map((e) => e.t), buttons: shown.filter((e) => e.b).map((e) => e.t), letter: shown.find((e) => !e.b && /^[A-Z]$/.test(e.t) && parseFloat(e.w) > 50)?.t ?? '', word: shown.find((e) => !e.b && /^([A-Z] )+[A-Z]$/.test(e.t) && parseFloat(e.w) > 30)?.t.replace(/ /g, '') ?? '' };
+			const seaView = turtle === sea, turns = get(s.objectsGroup).getObjectByName(seaView ? 'Sea dolly turns' : 'Dolly turns');
+			return { x: turtle.position.x, y: turtle.position.y, seen: turtle.visible, inland: turtle.rotation.y, yaw: Math.round((2 * Math.atan2(turns.quaternion.y, turns.quaternion.w) * 180) / Math.PI), seaView, state: get(s.gameState.gameState)?.state, texts: shown.filter((e) => e.t).map((e) => e.t), buttons: shown.filter((e) => e.b).map((e) => e.t), letter: shown.find((e) => !e.b && /^[A-Z]$/.test(e.t) && parseFloat(e.w) > 50)?.t ?? '', word: shown.find((e) => !e.b && /^([A-Z] )+[A-Z]$/.test(e.t) && parseFloat(e.w) > 30)?.t.replace(/ /g, '') ?? '' };
 		}),
 		until: async (fn, what, ms = 15000) => {
 			const end = Date.now() + ms;
@@ -102,126 +104,133 @@ const budget = async (page, name) => {
 	check(b.paused === 0 && b.notices === 0, `${name}: the scene's code is never paused (${b.paused} frames, ${b.notices} with the notice)`);
 	check(b.overruns === 0 && b.over === 0, `${name}: no frame goes over the app's budget for it (${b.over} frames, ${b.overruns} counted)`);
 };
-async function run(name, context, tap) {
+const SIZES = {
+	desktop: [{ viewport: { width: 1280, height: 720 } }, false],
+	phone: [{ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, userAgent: PHONE_UA() }, true],
+	fold: [{ viewport: { width: 820, height: 900 }, deviceScaleFactor: 1.5, hasTouch: true, isMobile: true, userAgent: PHONE_UA() }, true]
+};
+function PHONE_UA() { return 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36'; }
+
+async function run(name) {
+	const [mode, size] = name.split('-'), [context, tap] = SIZES[size], brave = mode === 'survive';
 	let page;
 	const browser = await chromium.launch({ headless: true, args: ['--use-gl=angle', '--use-angle=vulkan', '--enable-features=Vulkan', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 	try {
 		const opened = await open(browser, context);
 		page = opened.page;
-		const errors = opened.errors;
-		const t = tools(page);
-		const other = (l) => (l === 'Q' ? 'P' : 'Q');
-		const press = async (letter) => { if (tap) await t.button(new RegExp('^' + letter + '$')).tap(); else await page.keyboard.press('Key' + letter, { delay: 30 }); };
+		const t = tools(page), wait = (ms) => page.waitForTimeout(ms), shot = (n) => t.shot(name + '-' + n), W = context.viewport.width, H = context.viewport.height;
+		const cdp = await page.context().newCDPSession(page);
+		// a finger lands where the button is drawn (Playwright's own tap waits for two still pictures, long on a slow CPU)
+		const finger = async (label) => { const spot = await page.evaluate((label) => { const e = [...document.querySelectorAll('#hud-layer button')].find((b) => b.getClientRects().length && b.textContent.trim() === label); const r = e?.getBoundingClientRect(); return r && [r.x + r.width / 2, r.y + r.height / 2]; }, label); if (!spot) throw new Error('no button ' + label); await page.touchscreen.tap(...spot); };
+		const press = async (l) => { if (tap) await finger(l); else await page.keyboard.press('Key' + l, { delay: 30 }); };
+		const click = async (label) => { if (tap) await finger(label); else await t.button(label).click(); };
+		const drag = async (dx) => {
+			const y = H * 0.36, x0 = W / 2 - dx / 2, step = (i) => x0 + (dx * i) / 16;
+			if (tap) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y }] }); for (let i = 1; i <= 16; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: step(i), y }] }); await wait(35); } await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); }
+			else { await page.mouse.move(x0, y); await page.mouse.down(); for (let i = 1; i <= 16; i++) { await page.mouse.move(step(i), y); await wait(35); } await page.mouse.up(); }
+		};
+		const wrongLetter = async () => { const s = await t.look(), want = s.letter || (await nextInWord(page)); return tap ? s.buttons.find((b) => /^[A-Z]$/.test(b) && b !== want) : want === 'Q' ? 'P' : 'Q'; };
+		const want = async () => { const s = await t.look(); return s.letter || (s.word ? await nextInWord(page) : ''); };
+		const pace = tap ? 260 : 170;
+
 		await t.play();
 		let v = await t.look();
-		check(v.state === 'menu' && v.buttons.includes('Begin'), name + ': the menu shows Begin');
-		await t.shot(name + '-0-menu');
-		if (tap) await t.button('Begin').tap(); else await t.button('Begin').click();
-		v = await t.until((s) => s.letter === 'H', 'the hatch asks for H');
-		if (tap) check(v.buttons.filter((b) => /^[A-Z]$/.test(b)).length === 4, name + ': four big letters to tap');
-		for (const l of 'HATCH') {
-			await t.until((s) => s.letter === l, 'hatch letter ' + l);
-			if (l === 'C') await t.shot(name + '-1-hatch');
-			await press(l);
-			await page.waitForTimeout(l === 'H' ? 500 : 350);
-		}
-		await page.waitForTimeout(1500);
-		await t.shot(name + '-1b-out');
+		check(v.state === 'menu' && v.buttons.includes('Calm') && v.buttons.includes('Survive'), `${name}: the menu offers Calm and Survive`);
+		await shot('0-menu');
+		await click(brave ? 'Survive' : 'Calm');
+		await t.until((s) => s.letter === 'H', 'the hatch asks for H');
+		await wait(3200);
+		if (tap) check((await t.look()).buttons.filter((b) => /^[A-Z]$/.test(b)).length === 4, `${name}: four letters to tap`);
+		for (const l of 'HATCH') { await t.until((s) => s.letter === l, 'hatch letter ' + l); await press(l); await wait(500); if (l === 'C') await shot('1-hatch'); }
+		await wait(900); await shot('1b-head'); await wait(1000); await shot('1c-flipper'); await wait(1300); await shot('1d-over');
 		v = await t.until((s) => s.buttons.includes('Keep going'), 'the first fact');
-		check(v.texts.some((x) => /two months/.test(x)), name + ': fact 1 shows');
-		await page.waitForTimeout(700);
-		await t.shot(name + '-2-fact');
-		await (tap ? t.button('Keep going').tap() : page.keyboard.press('Enter'));
+		check(v.texts.some((x) => /two months/.test(x)), `${name}: fact 1 shows`);
+		await shot('2-fact');
+		await (tap ? click('Keep going') : page.keyboard.press('Enter'));
 		await t.until((s) => /^[A-Z]$/.test(s.letter), 'the first beach letter');
-		// a wrong key at the checkpoint: no way back past it
-		const letterNow = async () => (await t.look()).letter;
-		const wrongPress = async () => { const l = await letterNow(); if (tap) { const b = (await t.look()).buttons.find((q) => /^[A-Z]$/.test(q) && q !== l); await press(b); } else await press(other(l)); };
 		const start = (await t.look()).x;
-		await wrongPress(); await page.waitForTimeout(1100);
-		check(Math.abs((await t.look()).x - start) < 0.02, name + ': a wrong key at the checkpoint does not move the turtle back');
-		const beach = async (end, half) => {
-			for (let i = 0; i < 60; i++) {
-				const s = await t.look();
-				if (s.buttons.includes('Keep going') || (!s.letter && s.x >= end - 0.6)) break;
-				if (!s.letter) { await page.waitForTimeout(100); continue; }
-				const from = s.x;
-				await press(s.letter);
-				await page.waitForTimeout(tap ? 260 : 160);
-				if (half && i === 4) await t.shot(name + '-3b-moving');
-				if (i === 1) { await page.waitForTimeout(700); const a = (await t.look()).x; check(a > from + 0.3, name + ': a right key moves it on (' + from.toFixed(2) + ' to ' + a.toFixed(2) + ')'); }
-				if (half && i === 5) {
-					await page.waitForTimeout(700);
-					await t.shot(name + '-3-beach');
-					if (process.env.THUMB && !tap) {
-						// the card: this moment without the HUD
-						const hide = await page.addStyleTag({ content: '#hud-layer, .shell-chip, button, #play-notice { visibility: hidden !important }' });
-						await page.waitForTimeout(200); await page.screenshot({ path: process.env.THUMB }); await hide.evaluate((e) => e.remove());
-					}
-					const a = (await t.look()).x;
-					await wrongPress(); await page.waitForTimeout(260); await t.shot(name + '-4-wrong'); await page.waitForTimeout(900);
-					const b = (await t.look()).x;
-					check(b < a - 0.15, name + ': a wrong key slides it back (' + a.toFixed(2) + ' to ' + b.toFixed(2) + ')');
-					for (let k = 0; k < (half === 2 ? 3 : 16); k++) { await wrongPress(); await page.waitForTimeout(120); }
-					await page.waitForTimeout(1000);
-					const c = (await t.look()).x;
-					if (half === 1) check(Math.abs(c - start) < 0.05, name + ': many wrong keys stop at the checkpoint (' + c.toFixed(2) + ')');
-				}
-				await page.waitForTimeout(60);
-			}
-		};
-		await beach(6.5, 1);
-		await t.until((s) => s.buttons.includes('Keep going'), 'the second fact');
-		await page.waitForTimeout(500); await t.shot(name + '-5-fact');
-		await (tap ? t.button('Keep going').tap() : page.keyboard.press('Enter'));
-		await t.until((s) => /^[A-Z]$/.test(s.letter), 'stretch two');
-		const cp = (await t.look()).x;
-		for (let k = 0; k < 4; k++) { await wrongPress(); await page.waitForTimeout(120); }
-		await page.waitForTimeout(900);
-		check(Math.abs((await t.look()).x - cp) < 0.05, name + ': the second checkpoint holds (' + cp.toFixed(2) + ')');
-		await beach(12, 0);
-		await page.waitForTimeout(1300); await t.shot(name + '-6-shore');
-		v = await t.until((s) => s.x < -150 && !!s.word, 'the sea level');
-		check(v.x < -150, name + ': the sea level is reached by typing');
-		await page.waitForTimeout(700);
-		const sea = async (shotName) => {
-			for (let i = 0; i < 80; i++) {
-				const s = await t.look();
-				if (s.buttons.includes('Keep going') || s.state === 'over') break;
-				const l = await nextInWord(page);
-				if (!l) { await page.waitForTimeout(120); continue; }
-				await press(l);
-				await page.waitForTimeout(tap ? 260 : 170);
-				if (i === 9) {
-					await page.waitForTimeout(1500); await t.shot(shotName);
-					const a = (await t.look()).x; const n = await nextInWord(page);
-					if (tap) await press((await t.look()).buttons.find((q) => /^[A-Z]$/.test(q) && q !== n)); else await press(other(n));
-					await page.waitForTimeout(1100);
-					const b = (await t.look()).x;
-					check(b <= a + 0.02, name + ': a wrong key in the sea never moves it on (' + a.toFixed(2) + ' to ' + b.toFixed(2) + ')');
-				}
-			}
-		};
-		await sea(name + '-7-swim');
-		v = await t.until((s) => s.buttons.includes('Keep going'), 'the third fact');
-		check(v.texts.some((x) => /several years/.test(x)), name + ': fact 3 shows in the sea');
-		await page.waitForTimeout(500); await t.shot(name + '-8-fact');
-		await (tap ? t.button('Keep going').tap() : page.keyboard.press('Enter'));
-		await page.waitForTimeout(600);
-		await sea(name + '-9-swim2');
-		v = await t.until((s) => s.state === 'over', 'the end card');
-		await page.waitForTimeout(1200);
+
+		// looking round: a drag turns the camera and moves nothing else, a tap does not, typing brings it back
+		await drag(tap ? 180 : 260); await wait(300);
 		v = await t.look();
-		check(v.texts.some((x) => /look up a sea turtle group near you/.test(x)), name + ': the end card shows, with no charity named');
-		await t.shot(name + '-10-end');
-		const snd = await page.evaluate(async () => { try { const m = await import('/src/lib/soundRuntime.js'); return m.soundEntries().map((e) => [e.id, e.buffered, e.playing, e.fired]); } catch (e) { return String(e); } });
-		if (Array.isArray(snd)) {
-			check(snd.length === 16 && snd.every((e) => e[1]), name + ': all ' + snd.length + ' sounds loaded');
-			check(snd.filter((e) => e[2]).length === 3 && snd.filter((e) => /voice/.test(e[0])).every((e) => e[3] >= 1), name + ': three loops play, each fact was read');
-		} else console.log('sound: ' + snd);
-		await (tap ? t.button('Hatch again').tap() : t.button('Hatch again').click());
-		await t.until((s) => s.letter === 'H' && s.x < 1, 'Hatch again starts over');
-		check((await t.look()).letter === 'H', name + ': Hatch again starts from the nest');
-		check(errors.length === 0, name + ': no console errors ' + JSON.stringify([...new Set(errors)].slice(0, 8)));
+		check(Math.abs(v.yaw) > 25 && Math.abs(v.x - start) < 0.02, `${name}: a drag turns the camera (${v.yaw} degrees) and nothing else`);
+		await shot('3-look');
+		if (tap) await page.touchscreen.tap(W / 2 - 60, H * 0.36); else await page.mouse.click(W / 2 - 300, H * 0.36);
+		await wait(900);
+		check(Math.abs((await t.look()).yaw - v.yaw) <= 2, `${name}: a tap on the picture does not turn it`);
+		const right = async () => { const l = await want(); if (l) await press(l); return l; };
+		await right(); await wait(1700);
+		v = await t.look();
+		check(Math.abs(v.yaw) < 3 && v.x > start + 0.3, `${name}: the next letter is heard and the camera eases back (${v.yaw} degrees, ${start.toFixed(2)} to ${v.x.toFixed(2)})`);
+
+		if (brave) {
+			// too slow: the shadow, the gull, the card, and another go
+			await wait(tap ? 7000 : 4500); await shot('4-shadow');
+			v = await t.until((s) => s.buttons.includes('Try again'), 'the gull is faster', 25000);
+			check(v.texts.some((x) => /sea birds, foxes, raccoons/.test(x)) && !v.seen, `${name}: too slow on the beach: the turtle is taken, and the note says by whom`);
+			await shot('4b-taken');
+			await (tap ? click('Try again') : page.keyboard.press('Enter'));
+			v = await t.until((s) => /^[A-Z]$/.test(s.letter), 'another go'); await wait(1100); v = await t.look();
+			check(v.seen && Math.abs(v.x - 1) < 0.05, `${name}: Try again starts from the last checkpoint (${v.x.toFixed(2)})`);
+		}
+		await wait(300);
+		// a right letter moves on, a wrong one slides back, never past the checkpoint
+		for (let i = 0; i < 3; i++) { await right(); await wait(pace); }
+		await wait(900); const a = (await t.look()).x; await shot('5-beach');
+		await press(await wrongLetter()); await wait(1200); const b = (await t.look()).x;
+		check(b < a - 0.15, `${name}: a wrong letter slides it back (${a.toFixed(2)} to ${b.toFixed(2)})`);
+		for (let i = 0; i < (brave ? 4 : 9); i++) { await press(await wrongLetter()); await wait(110); } // each one also lets the danger nearer
+		await wait(1100);
+		v = await t.look();
+		check(brave ? v.x > 0.95 && v.x < b : Math.abs(v.x - 1) < 0.05, `${name}: and no further than the checkpoint (${v.x.toFixed(2)})`);
+		const typeUntil = async (stop, what, each) => { for (let i = 0; i < 130; i++) { const s = await t.look(); if (stop(s)) return s; if (s.buttons.includes('Try again')) { console.log('     ' + name + ': taken while typing at x ' + s.x.toFixed(1)); await click('Try again'); await wait(300); continue; } const l = await want(); if (!l) { await wait(80); continue; } if (each && (await each(i, s)) === 'again') continue; await press(l); await wait(pace); } check(false, name + ': ' + what); return t.look(); };
+		v = await typeUntil((s) => s.buttons.includes('Keep going'), 'the end of the first stretch');
+		check(v.texts.some((x) => /often crawl inland/.test(x)), `${name}: fact 2 shows, about lights`);
+		await wait(400); await shot('6-fact');
+		await (tap ? click('Keep going') : page.keyboard.press('Enter'));
+		await t.until((s) => /^[A-Z]$/.test(s.letter), 'stretch two');
+		let letters = 0, lured = false;
+		await typeUntil((s) => !s.letter && s.x > 11.4, 'the end of the second stretch', async () => {
+			letters++;
+			if (letters === 6) await shot('7-lamps');
+			if (letters !== 6 || !brave || lured) return;
+			lured = true;
+			await wait(tap ? 6500 : 4800); const s = await t.look(); await shot('7b-inland');
+			check(s.inland > 0.3 && s.seen, `${name}: in the light it turns inland (${((s.inland * 180) / Math.PI).toFixed(0)} degrees)`);
+			const e = await t.until((q) => q.texts.some((x) => /drew it inland/.test(x)), 'the light draws it inland', 20000); await wait(1800);
+			const after = await t.look();
+			check(after.x < s.x + 0.05 && after.seen && !after.buttons.includes('Try again'), `${name}: and that only sets it back (${s.x.toFixed(2)} to ${after.x.toFixed(2)})`);
+			return e ? 'again' : 'again';
+		});
+		await shot('8-shore');
+		v = await t.until((s) => s.seaView && !!s.word, 'the sea');
+		check(v.seaView, `${name}: the sea is reached by typing`);
+		await wait(500);
+		if (!brave) { await drag(tap ? 200 : 900); await wait(400); v = await t.look(); check(Math.abs(v.yaw) > 1 && Math.abs(v.yaw) <= 13, `${name}: under water a drag turns only a little (${v.yaw} degrees)`); await shot('9-look'); }
+		if (brave) {
+			await wait(tap ? 8500 : 6000); await shot('9-hunter');
+			v = await t.until((s) => s.buttons.includes('Try again'), 'the fish is faster', 25000);
+			check(v.texts.some((x) => /eaten by seabirds and fish/.test(x)) && !v.seen, `${name}: too slow in the sea: a fish takes it, and the note says so`);
+			await shot('9b-taken');
+			await (tap ? click('Try again') : page.keyboard.press('Enter'));
+			await t.until((s) => !!s.word, 'another go in the sea'); await wait(900);
+		}
+		let n = 0;
+		await typeUntil((s) => s.buttons.includes('Keep going'), 'the end of the first swim', async () => { if (++n === 8) await shot('10-swim'); });
+		v = await t.look(); check(v.texts.some((x) => /several years/.test(x)), `${name}: fact 3 shows`);
+		await (tap ? click('Keep going') : page.keyboard.press('Enter')); await wait(500); n = 0;
+		await typeUntil((s) => s.state === 'over', 'the end', async () => { if (++n === 14) await shot('11-ocean'); });
+		await wait(3200); v = await t.look();
+		check(v.texts.some((x) => /look up a sea turtle group near you/.test(x)), `${name}: the end card shows`);
+		await shot('12-end');
+		const score = await page.evaluate(async () => (await import('/src/lib/gameState.js')).gameVar('ft_score'));
+		check(brave ? score > 500 : score === 0, `${name}: ${brave ? 'the score counts' : 'no score'} (${score})`);
+		const snd = await page.evaluate(async () => (await import('/src/lib/soundRuntime.js')).soundEntries().map((e) => [e.id, e.buffered, e.playing]));
+		check(snd.length === 20 && snd.every((e) => e[1]), `${name}: all ${snd.length} sounds loaded`);
+		await click('Menu'); v = await t.until((s) => s.state === 'menu' && s.buttons.includes('Calm'), 'back to the menu');
+		await click('Calm'); v = await t.until((s) => s.letter === 'H' && !s.seaView, 'and hatch again');
+		check(v.letter === 'H' && !v.seaView, `${name}: the menu starts it over`);
+		check(opened.errors.length === 0, `${name}: no console errors ${JSON.stringify([...new Set(opened.errors)].slice(0, 6))}`);
 	} catch (e) {
 		check(false, name + ': the playthrough stopped: ' + String(e.message).split('\n')[0]);
 	} finally {
@@ -230,8 +239,7 @@ async function run(name, context, tap) {
 	}
 }
 (async () => {
-	if (which.includes('desktop')) await run('desktop', { viewport: { width: 1280, height: 720 } }, false);
-	if (which.includes('phone')) await run('phone', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, userAgent: 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36' }, true);
+	for (const name of which.length ? which : ['calm', 'survive'].flatMap((m) => Object.keys(SIZES).map((s) => m + '-' + s))) await run(name);
 	console.log(bad ? bad + ' FAILED' : 'ALL PASSED');
 	process.exit(bad ? 1 : 0);
 })();

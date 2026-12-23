@@ -16,8 +16,12 @@ SHA-256 of the embedded files (each file in the zip is named by its hash):
 
 A scene that adds a third-party file adds its row here.
 
-`games/first-tide` has no third-party sound. Its waves, music and effects are
-synthesised by `scripts/first-tide/audio.mjs`. Its four spoken facts are speech made
-offline with the Kokoro-82M model (Apache 2.0, voice `af_heart`,
-<https://huggingface.co/hexgrad/Kokoro-82M>) by `scripts/first-tide/voice.mjs`. The facts
-and the pages they come from are in `scripts/first-tide/facts.json`.
+`games/first-tide` carries no third-party file. Its waves, music and effects are
+synthesised by `scripts/first-tide/audio.mjs`; its pictures are painted by
+`scripts/first-tide/bake.cjs` and `icons.mjs`; its shapes are made by `geo.cjs` and
+`props.cjs`. The spoken facts are speech made offline with the Kokoro-82M model
+(Apache 2.0, voice `af_heart`, <https://huggingface.co/hexgrad/Kokoro-82M>) by
+`voice.mjs`. The facts, the pages they come from and the sentences that support them
+are in `facts.json`. Palms, ferns and boulders (`nature-kit`) and three kinds of reef
+fish and two corals (`aquarium-kit`) are drawn by reference from the app's own packs
+(CC0 1.0, <https://github.com/theprototype-app/packs>); the file holds no copy of them.

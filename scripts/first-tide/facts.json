@@ -1,26 +1,8 @@
 {
-	"sand": {
-		"title": "Warm sand",
-		"text": "Sea turtle eggs rest in warm sand for about two months. Cooler sand makes males. Warmer sand makes females.",
-		"source": "NOAA Fisheries, Loggerhead Turtle",
-		"url": "https://www.fisheries.noaa.gov/species/loggerhead-turtle"
-	},
-	"light": {
-		"title": "Finding the sea",
-		"text": "A hatchling crawls away from the dark dunes and towards the brightest horizon. On a natural beach, that is the sky over the sea. Lights on the shore can lead it the wrong way.",
-		"source": "NOAA Fisheries, Green Turtle",
-		"url": "https://www.fisheries.noaa.gov/species/green-turtle"
-	},
-	"ocean": {
-		"title": "The open ocean years",
-		"text": "Young green turtles swim offshore and live for several years in the open ocean. They feed among drifting seaweed before they move to shallow coasts.",
-		"source": "NOAA Fisheries, Green Turtle",
-		"url": "https://www.fisheries.noaa.gov/species/green-turtle"
-	},
-	"home": {
-		"title": "You made it to open water",
-		"text": "Decades from now, a grown female comes back to nest on a beach in the same general area where she hatched.",
-		"source": "NOAA Fisheries, Green Turtle",
-		"url": "https://www.fisheries.noaa.gov/species/green-turtle"
-	}
+	"sand": { "title": "Warm sand", "text": "Sea turtle eggs rest in warm sand for about two months. Cooler sand makes males. Warmer sand makes females.", "source": "NOAA Fisheries, Loggerhead Turtle", "url": "https://www.fisheries.noaa.gov/species/loggerhead-turtle", "says": "After about two months incubating in the warm sand, the eggs hatch. / The sex of hatchlings is determined by the temperature of the sand: cooler temperatures produce males and warmer temperatures produce females." },
+	"light": { "title": "Finding the sea", "text": "A hatchling crawls away from the dark dunes and towards the brightest horizon. Where a beachfront is lit, hatchlings are disoriented and often crawl inland instead of to the sea.", "source": "NOAA Fisheries, Loggerhead Turtle", "url": "https://www.fisheries.noaa.gov/species/loggerhead-turtle", "says": "Hatchlings orient by moving away from the darkest silhouette of the landward dune or vegetation to crawl towards the brightest horizon. However, in areas with artificial lighting hatchlings are disoriented and often crawl landward instead of toward the ocean. / particularly threatened by artificial beachfront lighting" },
+	"ocean": { "title": "The open ocean years", "text": "Young green turtles swim offshore and live for several years in the open ocean. They feed among drifting seaweed before they move to shallow coasts.", "source": "NOAA Fisheries, Green Turtle", "url": "https://www.fisheries.noaa.gov/species/green-turtle", "says": "After emerging from the nest, hatchlings swim to offshore areas, where they live for several years in pelagic (open ocean) habitat. / Prior to recruiting to nearshore foraging areas, pelagic juveniles forage on plant and animal life found in oceanic drift communities (such as pelagic Sargassum communities)." },
+	"home": { "title": "You made it to open water", "text": "Decades from now, a grown female comes back to nest on a beach in the same general area where she hatched.", "source": "NOAA Fisheries, Green Turtle", "url": "https://www.fisheries.noaa.gov/species/green-turtle", "says": "Every 2 to 5 years adults undertake reproductive migrations and females return to nest on a beach in the general area where they hatched decades earlier." },
+	"birds": { "title": "A seabird was faster", "text": "Hatchlings rush to the sea all together. It helps them get past waiting predators, which include sea birds, foxes, raccoons and wild dogs.", "source": "NOAA Ocean Service", "url": "https://oceanservice.noaa.gov/facts/turtle-hatch.html", "says": "Hatching and moving to the sea all at the same time help the little critters overwhelm waiting predators, which include sea birds, foxes, raccoons, and wild dogs." },
+	"fish": { "title": "A big fish was faster", "text": "Once in the water, hatchlings are eaten by seabirds and fish. Few live to grow up: estimates range from one in 1,000 to one in 10,000.", "source": "NOAA Ocean Service", "url": "https://oceanservice.noaa.gov/news/june15/sea-turtles.html", "says": "Once in the water, hatchlings are consumed by seabirds and fish. / Few survive to adulthood, with estimates ranging from one in 1,000 to one in 10,000." }
 }

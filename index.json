@@ -665,7 +665,7 @@
 		{
 			"slug": "first-tide",
 			"title": "First Tide",
-			"description": "A calm typing game. Type the right letters and a baby turtle hatches, crawls down the beach at first light and swims out to the open sea; a wrong key only lets it slide back a little. True facts on the way, read aloud. No timer. On a phone, tap the letters.",
+			"description": "A typing game about a baby sea turtle. Hatch it, crawl it down the beach at sunset and swim it out to the open sea, one letter at a time. Calm has no danger and no hurry. In Survive a gull and a big fish close in when you type too slowly, and lit houses pull it the wrong way. True facts on the way, read aloud. On a phone, tap the letters; drag to look round.",
 			"author": "theprototype",
 			"license": "CC0-1.0",
 			"tags": [
@@ -674,7 +674,7 @@
 				"learning",
 				"touch"
 			],
-			"bytes": 2985907,
+			"bytes": 4937988,
 			"scene": "games/first-tide/scene.tpscene",
 			"thumb": "games/first-tide/thumb.webp"
 		}
