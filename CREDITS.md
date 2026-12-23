@@ -20,4 +20,5 @@ A scene that adds a third-party file adds its row here.
 synthesised by `scripts/first-tide/audio.mjs`. Its four spoken facts are speech made
 offline with the Kokoro-82M model (Apache 2.0, voice `af_heart`,
 <https://huggingface.co/hexgrad/Kokoro-82M>) by `scripts/first-tide/voice.mjs`. The facts
-and the pages they come from are in `scripts/first-tide/facts.json`.
+and the pages they come from are in `scripts/first-tide/facts.json`. The Spanish, Russian and Chinese
+readings (built with `LANGS=1`) were made offline with Qwen3-TTS 1.7B CustomVoice (Apache-2.0, voice Serena).

@@ -1,0 +1,26 @@
+{
+	"sand": {
+		"title": "Тёплый песок",
+		"text": "Яйца морских черепах лежат в тёплом песке около двух месяцев. Из более прохладного песка выходят самцы, из более тёплого самки.",
+		"source": "NOAA Fisheries, Loggerhead Turtle",
+		"url": "https://www.fisheries.noaa.gov/species/loggerhead-turtle"
+	},
+	"light": {
+		"title": "Дорога к морю",
+		"text": "Черепашонок уползает от тёмных дюн к самому светлому горизонту. На нетронутом пляже это небо над морем. Огни на берегу могут сбить его с пути.",
+		"source": "NOAA Fisheries, Green Turtle",
+		"url": "https://www.fisheries.noaa.gov/species/green-turtle"
+	},
+	"ocean": {
+		"title": "Годы в открытом океане",
+		"text": "Молодые зелёные черепахи несколько лет живут в открытом океане и кормятся среди плавучих водорослей. Потом они уходят на мелководье.",
+		"source": "NOAA Fisheries, Green Turtle",
+		"url": "https://www.fisheries.noaa.gov/species/green-turtle"
+	},
+	"home": {
+		"title": "Ты в открытом море",
+		"text": "Через десятки лет взрослая самка вернётся откладывать яйца на пляж в тех же краях, где появилась на свет.",
+		"source": "NOAA Fisheries, Green Turtle",
+		"url": "https://www.fisheries.noaa.gov/species/green-turtle"
+	}
+}

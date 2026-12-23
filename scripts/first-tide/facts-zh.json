@@ -1,0 +1,26 @@
+{
+	"sand": {
+		"title": "温暖的沙子",
+		"text": "海龟蛋在温暖的沙子里要待大约两个月。沙子凉一些，孵出雄龟；沙子暖一些，孵出雌龟。",
+		"source": "NOAA Fisheries, Loggerhead Turtle",
+		"url": "https://www.fisheries.noaa.gov/species/loggerhead-turtle"
+	},
+	"light": {
+		"title": "寻找大海",
+		"text": "小海龟会离开昏暗的沙丘，爬向最亮的地平线。在天然的海滩上，那就是海面上的天空。岸上的灯光可能会让它走错方向。",
+		"source": "NOAA Fisheries, Green Turtle",
+		"url": "https://www.fisheries.noaa.gov/species/green-turtle"
+	},
+	"ocean": {
+		"title": "大洋中的岁月",
+		"text": "年幼的绿海龟游向外海，在开阔的大洋里生活好几年。它们在漂浮的海藻之间觅食，之后才迁到近岸的浅水区。",
+		"source": "NOAA Fisheries, Green Turtle",
+		"url": "https://www.fisheries.noaa.gov/species/green-turtle"
+	},
+	"home": {
+		"title": "你到达了开阔的大海",
+		"text": "几十年后，长大的雌龟会回到当年出生地附近的海滩产卵。",
+		"source": "NOAA Fisheries, Green Turtle",
+		"url": "https://www.fisheries.noaa.gov/species/green-turtle"
+	}
+}

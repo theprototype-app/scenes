@@ -1,0 +1,26 @@
+{
+	"sand": {
+		"title": "Arena tibia",
+		"text": "Los huevos de tortuga marina descansan en la arena tibia unos dos meses. De la arena más fresca salen machos. De la más cálida, hembras.",
+		"source": "NOAA Fisheries, Loggerhead Turtle",
+		"url": "https://www.fisheries.noaa.gov/species/loggerhead-turtle"
+	},
+	"light": {
+		"title": "En busca del mar",
+		"text": "La cría se aleja de las dunas oscuras y va hacia el horizonte más claro. En una playa natural, ese es el cielo sobre el mar. Las luces de la costa pueden desviarla.",
+		"source": "NOAA Fisheries, Green Turtle",
+		"url": "https://www.fisheries.noaa.gov/species/green-turtle"
+	},
+	"ocean": {
+		"title": "Los años en mar abierto",
+		"text": "Las tortugas verdes jóvenes nadan mar adentro y viven varios años en el océano abierto. Comen entre algas a la deriva antes de ir a costas poco profundas.",
+		"source": "NOAA Fisheries, Green Turtle",
+		"url": "https://www.fisheries.noaa.gov/species/green-turtle"
+	},
+	"home": {
+		"title": "Llegaste a mar abierto",
+		"text": "Dentro de unas décadas, ya adulta, la hembra vuelve a anidar en una playa de la misma zona donde nació.",
+		"source": "NOAA Fisheries, Green Turtle",
+		"url": "https://www.fisheries.noaa.gov/species/green-turtle"
+	}
+}

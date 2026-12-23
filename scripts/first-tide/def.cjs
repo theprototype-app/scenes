@@ -6,7 +6,12 @@ const { graphBuilder } = require(path.join(core, 'scripts/templates/_builders.cj
 const THREE = require(path.join(core, 'node_modules/three'));
 const { LETTERS, EASY, SEA_ONE, SEA_TWO, STEP, SLIP, NEST, BEACH, WORDS, GLIDE, language, dice, code } = require('./logic.cjs');
 const facts = require('./facts.json');
+// LANGS=1: the same game with a language button on the title: English, Spanish, Russian, Chinese (langs.cjs)
+const MULTI = process.env.LANGS === '1';
+const { LANGS, words: W, letters: RU, keys: RU_KEYS, easy: EASY_RU, ui: UI, gloss: GLOSS } = require('./langs.cjs');
+const BASE = MULTI ? RU.length : 26;
 
+const factsIn = (j) => (j ? require('./facts-' + LANGS[j].id + '.json') : facts);
 const PI = Math.PI;
 const SX = -260; // the sea set stands far behind the dunes, never in view from the beach
 const SURF = 6.4;
@@ -175,6 +180,18 @@ const latch = (name, buttons, more = {}) => { const id = N('is-' + name, 'latch'
 const tapOn = latch('tap', [button('sw-tap')]), voice = latch('voice', [button('sw-voice'), button('sw-voice2'), button('sw-voice3')]), music = latch('music', [button('sw-music'), button('sw-music2'), button('sw-music3')]);
 wire(keys, 'is-tap', 'reset');
 
+// ---- the language: 0 English, 1 Spanish, 2 Russian, 3 Chinese; kept on this device
+const lg = MULTI ? node(N('lang', 'storedvalue', 'Language', -300, 1100, { key: 'ft-language', output: 'number', fallback: 0 })) : 0;
+/** one value for each language @param {any[]} list en, es, ru, zh */
+const byLang = (list, label) => (MULTI ? table(lg, list.map((v) => (Array.isArray(v) ? v : typeof v === 'string' ? say(v) : count(v, String(v)))), label) : list[0]);
+const isRu = MULTI ? C.eq(lg, 2, 'Russian') : 0, isZh = MULTI ? C.eq(lg, 3, 'Chinese') : 0;
+if (MULTI) {
+	N('keepLang', 'storevalue', 'Keep the language', 300, 1100, { key: 'ft-language', mode: 'set', value: 0 });
+	wire(button('lang-btn'), 'keepLang', 'trigger'); wire(M.mod(M.add(lg, 1), LANGS.length), 'keepLang', 'value');
+}
+const nLetters = MULTI ? pick(isRu, RU.length, 26) : 26, half = MULTI ? pick(isRu, RU.length / 2, 13) : 13;
+const wordCode = (w) => { const abc = /[А-Я]/.test(w) ? RU : LETTERS; return [...w].reduce((t, c, i) => t + abc.indexOf(c) * BASE ** i, 0); };
+
 // ---- the rules (logic.cjs says how they work)
 const ph = V('ph'), k = V('k'), ok = V('ok', 2), sd = V('sd'), press = V('press'), presses = V('presses');
 const fx = V('fx'), tx = V('tx'), t0 = V('t0'), du = V('du', 1), right = V('right'), wrong = V('wrong'), pz = V('pz'); // pz: 1 while the pause screen is up
@@ -184,29 +201,36 @@ const isOut = C.gte(ph, 2, 'out of the egg'), isSea = C.gte(ph, 6.5, 'at sea'), 
 
 /** letter number `i` of the stretch: 0 is A */
 const seed = M.add(M.mul(ph, 77), sd), kSeed = M.add(k, seed);
-const digit = (word, i) => M.mod(M.floor(M.div(word, M.pow(26, i))), 26);
+const digit = (word, i) => M.mod(M.floor(M.div(word, M.pow(BASE, i))), BASE);
+const hatchWord = byLang(W.map((w) => wordCode(w.hatch)), 'the word that hatches');
 const single = (i) => {
 	const odd = M.mod(i, 2), r = dice(say_, M.add(i, seed), 0); // odd and even places draw from two halves of the keys, so no letter comes twice running
-	const easy = digit(pick(odd, code(EASY.slice(7)), code(EASY.slice(0, 7))), M.floor(M.mul(r, 7)));
-	const all = M.add(M.mul(M.floor(M.mul(r, 13)), 2), odd);
-	return pick(is1, digit(code('HATCH'), i), pick(is3, easy, all));
+	const row = (n) => { const en = wordCode(EASY.slice(n, n + 7)); return MULTI ? pick(isRu, wordCode(EASY_RU.slice(n, n + 7)), en) : en; };
+	const easy = digit(pick(odd, row(7), row(0)), M.floor(M.mul(r, 7)));
+	const all = M.add(M.mul(M.floor(M.mul(r, half)), 2), odd);
+	return pick(is1, digit(hatchWord, i), pick(is3, easy, all));
 };
 const size = pick(is9, 5, 4), nWord = M.floor(M.div(k, size)), inWord = M.mod(k, size);
 const wordNo = M.mod(M.add(M.mul(nWord, 3), M.floor(M.mod(sd, 10))), 10); // three on each time: five words of ten, none twice
-const word = pick(is9, table(wordNo, SEA_TWO.map((w) => count(code(w), w)), 'word, second swim'), table(wordNo, SEA_ONE.map((w) => count(code(w), w)), 'word, first swim'));
+const wordAt = MULTI ? M.add(M.mul(lg, 10), wordNo) : wordNo;
+const listOf = (which) => (MULTI ? W : W.slice(0, 1)).flatMap((w) => w[which]);
+const word = pick(is9, table(wordAt, listOf('two').map((w) => count(wordCode(w), w)), 'word, second swim'), table(wordAt, listOf('one').map((w) => count(wordCode(w), w)), 'word, first swim'));
 const want = pick(C.gte(ph, 7), digit(word, inWord), single(k));
 // the four tap letters: the right one in slot `slot`, three others round it
 const slot = M.floor(M.mul(dice(say_, kSeed, 1.7), 4));
-const other = [1, 9, 17].map((from, i) => M.mod(sum(want, from, M.floor(M.mul(dice(say_, kSeed, 3.1 + i), 8))), 26));
+const other = [1, 9, 17].map((from, i) => M.mod(sum(want, from, M.floor(M.mul(dice(say_, kSeed, 3.1 + i), 8))), nLetters));
 const four = [0, 1, 2, 3].map((i) => pick(C.eq(slot, i), want, i === 0 ? other[0] : i === 3 ? other[2] : pick(C.lt(slot, i), other[i - 1], other[i])));
 
 // a press: which letter, and one more
 N('snapshot', 'setvariable', 'Snapshot: every value as it was', 1500, 0, { name: 'ft_snapshot', op: 'set', scope: 'shared', value: 0 });
-LETTERS.forEach((l, i) => set(keys[i], { press: i }, 'Key ' + l));
+LETTERS.forEach((l, i) => set(keys[i], { press: MULTI ? pick(isRu, RU_KEYS['Key' + l], i) : i }, 'Key ' + l));
+// Russian has more letters than A to Z has keys: the keys beside them count in Russian only
+const moreKeys = MULTI ? Object.keys(RU_KEYS).filter((c) => !/^Key/.test(c)).map((c) => { const k1 = when(B.and(isRu, node(N('key' + c, 'keypress', 'Key ' + c, -760, 0, { code: c, edge: 'down', pulse: 20, action: 'Type ' + RU[RU_KEYS[c]] }))), 'Russian key').on; set(k1, { press: RU_KEYS[c] }, 'Key ' + c); return k1; }) : [];
+if (MULTI) wire(moreKeys, 'is-tap', 'reset');
 const taps = ['A', 'B', 'C', 'D'].map((l) => button('tap' + l));
 taps.forEach((t, i) => set(t, { press: four[i] }, 'Tap ' + (i + 1)));
 N('count', 'setvariable', 'One more press', 1500, 40, { name: 'ft_presses', op: 'add', scope: 'shared', value: 1 });
-wire([...keys, ...taps], 'count', 'trigger');
+wire([...keys, ...moreKeys, ...taps], 'count', 'trigger');
 const pressed = when(M.mod(presses, 2), 'A press'), PRESS = [pressed.on, pressed.off];
 
 /** the way from `from` to `to`: fast at first, then slowing down */
@@ -266,16 +290,19 @@ N('lookSea', 'setcamera', 'The sea camera', -300, -240, { camera: 'Sea camera' }
 wire(dip, 'lookSea', 'trigger');
 
 // ---- the words on the HUD
-const alphabet = LETTERS.map((l) => say(l));
+const alphabet = (MULTI ? [...LETTERS, ...RU] : LETTERS).map((l) => say(l));
+const glyph = (v) => (MULTI ? M.add(v, M.mul(isRu, 26)) : v);
 const hud = (element, v) => { N('w-' + element, 'hudtext', 'HUD ' + element, 620, 0, { element, format: '' }); wire(v, 'w-' + element, 'format'); };
-hud('letter', table(want, alphabet, 'The letter'));
-[1, 2, 3].forEach((i) => hud('next' + i, table(single(M.add(k, i)), alphabet, 'Coming ' + i)));
-['A', 'B', 'C', 'D'].forEach((l, i) => hud('tap' + l, table(four[i], alphabet, 'Tap letter ' + l)));
+hud('letter', table(glyph(want), alphabet, 'The letter'));
+[1, 2, 3].forEach((i) => hud('next' + i, table(glyph(single(M.add(k, i))), alphabet, 'Coming ' + i)));
+['A', 'B', 'C', 'D'].forEach((l, i) => hud('tap' + l, table(glyph(four[i]), alphabet, 'Tap letter ' + l)));
 // a word is one line for each place in it: done letters green, the next one bold, the rest dim
 const spaced = (t) => t.split('').join(' ');
 const line = (w, i) => say((i ? '{color:#8fd0c8}' + spaced(w.slice(0, i)) + ' {/color}' : '') + '**' + w[i] + '**' + (i < w.length - 1 ? '{color:#9fb3c8} ' + spaced(w.slice(i + 1)) + '{/color}' : ''));
-const lines = [...SEA_ONE, ...SEA_TWO].flatMap((w) => [...w].map((_, i) => line(w, i)));
-hud('word', table(M.add(pick(is9, 40, 0), M.add(M.mul(wordNo, size), inWord)), lines, 'The word, so far'));
+const lines = (MULTI ? W : W.slice(0, 1)).flatMap((w) => [...w.one, ...w.two]).flatMap((w) => [...w].map((_, i) => line(w, i)));
+hud('word', table(M.add(MULTI ? M.add(M.mul(lg, 90), pick(is9, 40, 0)) : pick(is9, 40, 0), M.add(M.mul(wordNo, size), inWord)), lines, 'The word, so far'));
+
+if (MULTI) hud('gloss', table(pick(is1, 20, M.add(wordNo, pick(is9, 10, 0))), GLOSS.map((g) => say(g)), 'What the Chinese word means, in characters'));
 
 // ---- what shows
 const letters = B.and(typing, C.lt(ph, 6)), oneWord = wet, tapping = B.and(typing, tapOn), noFact = B.not(factUp, null), off = (v) => B.not(v, null);
@@ -284,6 +311,7 @@ const place = sum(1, ...[2.5, 4, 5, 6, 8].map((n) => C.gt(ph, n)));
 const ahead = M.mul(is1, k); // only HATCH runs out of letters
 const intro = C.eq(ok, 2), slid = C.eq(ok, 0), atCp = C.lt(M.sub(tx, pick(sandy, sandCp, seaCp)), 0.01);
 const shows = {
+	...(MULTI ? { gloss: B.and(isZh, B.or(is1, oneWord)) } : {}),
 	letter: letters, 'key-card': letters, word: oneWord, 'word-card': oneWord, 'sw-tap': noFact, 'fact-card': factUp, 'cont-btn': factUp,
 	next1: every(letters, C.lt(ahead, 4)), next2: every(letters, C.lt(ahead, 3)), next3: every(letters, C.lt(ahead, 2)),
 	'hint-1': B.and(is1, intro), 'hint-2': B.and(is3, intro), 'hint-3': B.and(is7, intro), 'hint-4': B.and(is1, slid),
@@ -441,25 +469,17 @@ sound('crack', 'crack', 'The egg cracks', {}, RIGHT, 'crack');
 sound('word', 'word', 'Word done', {}, RIGHT, 'word');
 sound('splash', 'splash', 'Into the water', { volume: 0.5 }, wade);
 const read = [later(hatched, 4.9, 'Read fact 1', fresh), later(end3, 1.7, 'Read fact 2', fresh), later(end7, 2.1, 'Read fact 3', fresh), later(end9, 2.8, 'Read the last fact', fresh)];
-Object.entries(facts).forEach(([key, f], i) => sound('voice-' + key, 'voice-' + key, 'Read aloud: ' + f.title, { volume: 0, caption: f.title }, read[i], 'fact' + (i + 1)));
+if (!MULTI) Object.entries(facts).forEach(([key, f], i) => sound('voice-' + key, 'voice-' + key, 'Read aloud: ' + f.title, { volume: 0, caption: f.title }, read[i], 'fact' + (i + 1)));
+else {
+	const rd = V('rd'); // which fact is being read, 0 = none
+	set(fresh, { rd: 0 }, 'Nothing read yet'); read.forEach((r, i) => set(r, { rd: i + 1 }, 'Read'));
+	LANGS.forEach((l, j) => Object.entries(factsIn(j)).forEach(([key, f], i) => sound('voice-' + key + l.tag, 'voice-' + key + l.tag, 'Read aloud, ' + l.name + ': ' + f.title, { volume: 0, caption: f.title }, when(B.and(C.eq(rd, i + 1), C.eq(lg, j)), 'Fact ' + (i + 1) + ', ' + l.name).on, 'fact' + (i + 1))));
+}
 N('flash', 'screenflash', 'Under the surface', 620, -260, { color: '#0a2c44', strength: 1, seconds: 2.6, who: 'everyone', vibrate: false });
 wire(closes, 'flash', 'trigger');
 
 T('n-read', 'First Tide: read me first', 'Type the letters to take a hatchling from the nest to the open sea. There is no script here, so a phone never has to stop one. **What the game remembers** holds a few variables; each key press works out new ones from the old in **The rules**; Motion, Sound and the HUD read them. The graph is written by `scripts/first-tide` in the scenes repo (`logic.cjs` explains it): change it there and build again.', 0, -300, { w: 380, h: 230, color: 'blue' });
 T('n-link', 'The charity link', 'The end card keeps a place for a charity link: the HUD elements `donate-place` and `donate-text`, which now say to look up a sea turtle group near you. A HUD button cannot open a web page yet, so put the address there as text, or use Send to Page when the game is embedded.', 420, -300, { w: 340, h: 170, color: 'pink' });
-
-// the graph opens as a few cards; double-click a group to see inside
-const main = builder.done();
-const pickIds = (re) => main.nodes.filter((n) => re.test(n.id) && n.type !== 'group' && n.type !== 'note').map((n) => n.id);
-G('g-keys', 'Letter keys', pickIds(/^key[A-Z]$/), 0, -40);
-G('g-buttons', 'Buttons and switches', pickIds(/^(b-|is-)/), 0, 160);
-G('g-game', 'Start, end and camera', pickIds(/^(gPlaying|gOver|gResume|arrive|arriveMe|toMenu|paused|unpaused|leftMe|look|lookSea|clock)$/), 0, 360);
-G('g-memory', 'What the game remembers', pickIds(/^(v_|set|snapshot)/), 260, -40);
-G('g-rules', 'The rules: Math, Compare, tables', pickIds(/^(m|t|w|c|d|say)[0-9]+$/), 260, 160);
-G('g-words', 'HUD: words', pickIds(/^w-/), 520, -40);
-G('g-shows', 'HUD: what is shown', pickIds(/^v-/), 520, 160);
-G('g-motion', 'Motion', pickIds(/^(a[0-9]+|o[0-9]+|(moveto|rotateto)[A-Z].*)$/), 520, 360);
-G('g-sound', 'Sound', pickIds(/^(ears|s-.*|flash)$/), 520, 560);
 
 // ---- the HUD: all of it fits a phone held upright (390 px)
 const text = (id, anchor, x, y, w, h, label, style = {}, extra = {}) => ({ id, kind: 'text', anchor, x, y, w, h, z: 2, label, style: { color: INK, align: 'center', size: 15, ...style }, ...extra });
@@ -469,9 +489,9 @@ const quiet = { size: 13, weight: '500', bg: 'rgba(12, 24, 44, 0.62)', color: SO
 /** a switch: a button with no words of its own, and the words for on and off over it */
 const onOff = (id, label, x, y, w, h) => [hudButton('sw-' + id, 'bottom-center', x, y, w, h, '\u00a0', quiet), ...['on', 'off'].map((o) => text(id + '-' + o, 'bottom-center', x, y, w, h, label + ': ' + o, { size: 12, weight: '500', color: SOFT }, { z: 4 }))];
 /** the app's own pages: Options is its game menu, Accessibility that page of it */
-const appButtons = (options, access, y = 126) => [
-	{ ...hudButton(options, 'bottom-center', -62, y, 116, 44, 'Options', { ...quiet, size: 14 }), opens: 'menu' },
-	{ ...hudButton(access, 'bottom-center', 62, y, 116, 44, 'Accessibility', { ...quiet, size: 14 }), opens: 'accessibility' }
+const appButtons = (options, access, y = 72) => [
+	{ ...hudButton(options, 'bottom-center', -62, y, 116, 42, 'Options', { ...quiet, size: 14 }), opens: 'menu' },
+	{ ...hudButton(access, 'bottom-center', 62, y, 116, 42, 'Accessibility', { ...quiet, size: 14 }), opens: 'accessibility' }
 ];
 const TAP = { size: 34, weight: '700', bg: 'rgba(246, 239, 226, 0.94)', color: '#1b2436', border: '#ffd9a0', radius: 20 };
 const screens = [
@@ -479,12 +499,13 @@ const screens = [
 		id: 'menu', name: 'Menu', showWhile: 'menu', input: 'menu',
 		elements: [
 			text('title', 'top-center', 0, 92, 360, 64, 'First Tide', { size: 52, weight: '600', color: '#fff4e0' }),
-			text('subtitle', 'top-center', 0, 160, 330, 50, 'A baby turtle, a quiet beach and a long way to swim. One letter is one step.', { size: 17, color: '#f4e3cc' }, { wrap: true }),
-			hudButton('start-btn', 'bottom-center', 0, 186, 240, 58, 'Begin', { size: 20 }),
+			text('subtitle', 'top-center', 0, 160, 330, MULTI ? 72 : 50, 'A baby turtle, a quiet beach and a long way to swim. One letter is one step.', { size: 17, color: '#f4e3cc' }, { wrap: true }),
+			hudButton('start-btn', 'bottom-center', 0, 122, 240, 56, 'Begin', { size: 20 }),
 			...appButtons('opt-btn', 'acc-btn'),
-			text('menu-hint', 'bottom-center', 0, 80, 350, 34, 'Type, or tap the letters. There is no timer.', { size: 13, color: '#e8dccb' }, { wrap: true }),
-			text('old-hint', 'bottom-center', 0, 80, 350, 34, 'Both are under Menu, at the top right.', { size: 13, color: '#e8dccb' }, { wrap: true }),
-			...onOff('voice2', 'Voice', -62, 28, 116, 40), ...onOff('music2', 'Music', 62, 28, 116, 40)
+			text('menu-hint', 'bottom-center', 0, 182, 350, 34, 'Type, or tap the letters. There is no timer.', { size: 13, color: '#e8dccb' }, { wrap: true }),
+			text('old-hint', 'bottom-center', 0, 182, 350, 34, 'Both are under Menu, at the top right.', { size: 13, color: '#e8dccb' }, { wrap: true }),
+			...onOff('voice2', 'Voice', -62, 24, 116, 40), ...onOff('music2', 'Music', 62, 24, 116, 40),
+			...(MULTI ? [hudButton('lang-btn', 'top-center', 0, 236, 200, 38, 'English', { ...quiet, size: 15 })] : [])
 		]
 	},
 	{
@@ -493,10 +514,10 @@ const screens = [
 		elements: [
 			text('pause-title', 'top-center', 0, 92, 360, 64, 'First Tide', { size: 52, weight: '600', color: '#fff4e0' }),
 			text('pause-sub', 'top-center', 0, 160, 330, 26, 'The turtle waits for you.', { size: 17, color: '#f4e3cc' }),
-			hudButton('back-btn', 'bottom-center', 0, 232, 240, 58, 'Continue', { size: 20 }),
-			hudButton('new-btn', 'bottom-center', 0, 172, 240, 48, 'New game', { ...quiet, size: 17, weight: '600', color: INK }),
-			...appButtons('opt-btn2', 'acc-btn2', 116),
-			...onOff('voice3', 'Voice', -62, 28, 116, 40), ...onOff('music3', 'Music', 62, 28, 116, 40)
+			hudButton('back-btn', 'bottom-center', 0, 176, 240, 56, 'Continue', { size: 20 }),
+			hudButton('new-btn', 'bottom-center', 0, 122, 240, 46, 'New game', { ...quiet, size: 17, weight: '600', color: INK }),
+			...appButtons('opt-btn2', 'acc-btn2'),
+			...onOff('voice3', 'Voice', -62, 24, 116, 40), ...onOff('music3', 'Music', 62, 24, 116, 40)
 		]
 	},
 	{
@@ -510,6 +531,7 @@ const screens = [
 			panel('key-card', 'bottom-center', 0, 176, 116, 106, { radius: 26 }),
 			text('letter', 'bottom-center', 0, 196, 116, 78, '', { size: 62, weight: '700', color: '#fff4e0' }),
 			...[1, 2, 3].map((i) => text('next' + i, 'bottom-center', (i - 2) * 20, 180, 20, 18, '', { size: 13, weight: '500', color: '#9fb3c8' })),
+			...(MULTI ? [text('gloss', 'bottom-center', 0, 288, 340, 36, '', { size: 26, weight: '600', color: GLOW })] : []),
 			panel('word-card', 'bottom-center', 0, 180, 340, 92, { radius: 26 }),
 			{ id: 'word', kind: 'richtext', anchor: 'bottom-center', x: 0, y: 198, w: 340, h: 60, z: 2, label: '', style: { size: 42, weight: '600', color: '#fff4e0', align: 'center' } },
 			...['Type the letter, or tap it', 'Each right letter is one step', 'Now whole words', 'Not yet. Try again', 'A small slide back. Try again', 'Resting at the checkpoint. Try again'].map((t, i) => text('hint-' + (i + 1), 'bottom-center', 0, 149, 350, 24, t, { size: 15, color: '#fbeedb' })),
@@ -542,7 +564,33 @@ const screens = [
 	}
 ];
 
-const sounds = ['waves', 'under', 'music', 'note0', 'note1', 'note2', 'note3', 'note4', 'slide', 'crack', 'word', 'splash', ...Object.keys(facts).map((k) => 'voice-' + k)].map((key) => ({ key, name: key + '.mp3', file: path.join(__dirname, 'audio', key + '.mp3') }));
+// every fixed label of the HUD, in the language chosen
+if (MULTI) {
+	const missing = [];
+	for (const s of screens) for (const el of s.elements) {
+		if (!el.label || el.label === '\u00a0' || el.id === 'lang-btn' || el.label === 'First Tide') continue;
+		const at = Object.keys(facts).flatMap((k) => ['title', 'text', 'source'].map((p) => [k, p])).find(([k, p]) => el.label === (p === 'source' ? 'Source: ' : '') + facts[k][p]);
+		const list = at ? LANGS.map((_, j) => (at[1] === 'source' ? UI['Source: '][j] : '') + (at[1] === 'source' ? facts : factsIn(j))[at[0]][at[1]]) : UI[el.label];
+		if (list) hud(el.id, byLang(list, 'In each language')); else missing.push(el.label);
+	}
+	if (missing.length) throw new Error('langs.cjs has no words for: ' + missing.join(' | '));
+	hud('lang-btn', byLang(LANGS.map((l) => l.label), 'The language'));
+}
+
+// the graph opens as a few cards; double-click a group to see inside
+const main = builder.done();
+const pickIds = (re) => main.nodes.filter((n) => re.test(n.id) && n.type !== 'group' && n.type !== 'note').map((n) => n.id);
+G('g-keys', 'Letter keys', pickIds(/^key[A-Z]/), 0, -40);
+G('g-buttons', 'Buttons and switches', pickIds(/^(b-|is-|lang$|keepLang$)/), 0, 160);
+G('g-game', 'Start, end and camera', pickIds(/^(gPlaying|gOver|gResume|arrive|arriveMe|toMenu|paused|unpaused|leftMe|look|lookSea|clock)$/), 0, 360);
+G('g-memory', 'What the game remembers', pickIds(/^(v_|set|snapshot)/), 260, -40);
+G('g-rules', 'The rules: Math, Compare, tables', pickIds(/^(m|t|w|c|d|say)[0-9]+$/), 260, 160);
+G('g-words', 'HUD: words', pickIds(/^w-/), 520, -40);
+G('g-shows', 'HUD: what is shown', pickIds(/^v-/), 520, 160);
+G('g-motion', 'Motion', pickIds(/^(a[0-9]+|o[0-9]+|(moveto|rotateto)[A-Z].*)$/), 520, 360);
+G('g-sound', 'Sound', pickIds(/^(ears|s-.*|flash)$/), 520, 560);
+
+const sounds = ['waves', 'under', 'music', 'note0', 'note1', 'note2', 'note3', 'note4', 'slide', 'crack', 'word', 'splash', ...Object.keys(facts).flatMap((k) => (MULTI ? LANGS : LANGS.slice(0, 1)).map((l) => 'voice-' + k + l.tag))].map((key) => ({ key, name: key + '.mp3', file: path.join(__dirname, 'audio', key + '.mp3') }));
 
 module.exports = {
 	SHAPES,
