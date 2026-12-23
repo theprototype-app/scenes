@@ -391,6 +391,22 @@
 			"bytes": 106378,
 			"scene": "examples/water-works/scene.tpscene",
 			"thumb": "examples/water-works/thumb.webp"
+		},
+		{
+			"slug": "night-street",
+			"title": "Night street in the rain",
+			"description": "Neon and lit windows in the puddles, a dry spot under the awning and another by the fire. Stop the rain and watch the street dry",
+			"author": "theprototype",
+			"license": "CC0-1.0",
+			"tags": [
+				"rain",
+				"night",
+				"light",
+				"kits"
+			],
+			"bytes": 156379,
+			"scene": "examples/night-street/scene.tpscene",
+			"thumb": "examples/night-street/thumb.webp"
 		}
 	],
 	"games": [
