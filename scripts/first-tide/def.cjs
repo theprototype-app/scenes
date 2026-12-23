@@ -156,10 +156,15 @@ const { wire, M, C, B, any, every, sum, pick, V, set, when, table, say, count, l
 // what comes in
 const node = (id, output) => [id, output];
 const button = (element, label = element) => node(N('b-' + element, 'hudbutton', 'Button ' + label, -1000, 0, { element }));
-const bStart = button('start-btn'), bAgain = button('again-btn'), bCont = button('cont-btn');
+const bStart = button('start-btn'), bAgain = button('again-btn'), bCont = button('cont-btn'), bNew = button('new-btn'), bBack = button('back-btn');
 const arrive = node(N('arrive', 'onplaystart', 'On Play start', -560, -300, { who: 'session' }));
 const arriveMe = node(N('arriveMe', 'onplaystart', 'I press Play', -560, -400, { who: 'me' }));
-const start = [bStart, bAgain], fresh = [bStart, bAgain, arrive];
+// every way back to the title (Restart in the app's menu, leaving Play) ends in the state `menu`
+const toMenu = node(N('toMenu', 'ongamestate', 'Back at the title', -560, -200, { state: 'menu', edge: 'enter', pulse: 0.3 }));
+const paused = node(N('paused', 'ongamestate', 'Paused', -560, -100, { state: 'paused', edge: 'enter', pulse: 0.3 })), unpaused = node(N('unpaused', 'ongamestate', 'Goes on', -560, 0, { state: 'paused', edge: 'exit', pulse: 0.3 }));
+const start = [bStart, bAgain, bNew], home = [arrive, toMenu], fresh = [...start, ...home];
+N('gResume', 'setgamestate', 'Continue', 300, -500, { state: 'playing', outcome: '', reset: false });
+wire(bBack, 'gResume', 'trigger');
 N('gPlaying', 'setgamestate', 'Start', 300, -420, { state: 'playing', outcome: '', reset: false });
 wire(start, 'gPlaying', 'trigger');
 const clock = node(N('clock', 'time', 'Clock', 100, 0, { mode: 't', rate: 1 }));
@@ -167,12 +172,12 @@ const clock = node(N('clock', 'time', 'Clock', 100, 0, { mode: 't', rate: 1 }));
 // the switches; a real key puts the big tap buttons away
 const keys = LETTERS.map((l) => node(N('key' + l, 'keypress', 'Key ' + l, -760, 0, { code: 'Key' + l, edge: 'down', pulse: 20, action: 'Type ' + l }))); // a pulse longer than anyone holds a key: a held key is one press
 const latch = (name, buttons, more = {}) => { const id = N('is-' + name, 'latch', 'Switch: ' + name, -300, 700, { initial: true, perPlay: true, ...more }); wire(buttons, id, 'toggle'); return node(id); };
-const tapOn = latch('tap', [button('sw-tap')]), voice = latch('voice', [button('sw-voice'), button('sw-voice2')]), music = latch('music', [button('sw-music'), button('sw-music2')]);
+const tapOn = latch('tap', [button('sw-tap')]), voice = latch('voice', [button('sw-voice'), button('sw-voice2'), button('sw-voice3')]), music = latch('music', [button('sw-music'), button('sw-music2'), button('sw-music3')]);
 wire(keys, 'is-tap', 'reset');
 
 // ---- the rules (logic.cjs says how they work)
 const ph = V('ph'), k = V('k'), ok = V('ok', 2), sd = V('sd'), press = V('press'), presses = V('presses');
-const fx = V('fx'), tx = V('tx'), t0 = V('t0'), du = V('du', 1), right = V('right'), wrong = V('wrong');
+const fx = V('fx'), tx = V('tx'), t0 = V('t0'), du = V('du', 1), right = V('right'), wrong = V('wrong'), pz = V('pz'); // pz: 1 while the pause screen is up
 const at = (n) => C.eq(ph, n, 'phase ' + n);
 const is1 = at(1), is2 = at(2), is25 = at(2.5), is3 = at(3), is35 = at(3.5), is4 = at(4), is6 = at(6), is7 = at(7), is75 = at(7.5), is8 = at(8), is9 = at(9), isHome = at(10);
 const isOut = C.gte(ph, 2, 'out of the egg'), isSea = C.gte(ph, 6.5, 'at sea'), typing = C.eq(M.mod(ph, 2), 1, 'a letter is asked for');
@@ -209,18 +214,19 @@ const left = M.sub(1, M.clamp(M.div(M.sub(clock, t0), du), 1)), x = M.sub(tx, M.
 /** a move, for `set`: from wherever the turtle is now */
 const move = (to, seconds) => ({ fx: x, tx: to, t0: clock, du: seconds });
 
-const good = B.and(typing, C.eq(press, want)), bad = B.and(typing, B.not(good, null));
+const live = B.and(typing, C.eq(pz, 0)); // a key pressed behind the pause screen counts for nothing
+const good = B.and(live, C.eq(press, want)), bad = B.and(live, B.not(good, null));
 const done = M.add(k, good), sandy = any(is3, C.eq(ph, 5)), wet = B.and(typing, C.gt(ph, 6));
 const goal = pick(is3, NEST + BEACH, NEST + BEACH * 2), sandCp = pick(is3, NEST, NEST + BEACH);
 const seaCp = M.add(M.mul(nWord, GLIDE), pick(is9, WORDS * GLIDE, 0));
 const sandTo = pick(good, M.min(goal, M.add(tx, STEP)), M.max(sandCp, M.sub(tx, SLIP)));
 const lastLetter = C.eq(M.add(inWord, 1), size), seaTo = pick(good, M.add(seaCp, M.mul(GLIDE, M.add(M.mul(M.div(M.add(inWord, 1), size), 0.75), M.mul(lastLetter, 0.25)))), M.max(seaCp, M.sub(tx, SLIP)));
 const to = pick(sandy, sandTo, pick(wet, seaTo, tx));
-const over = any(B.and(is1, C.gte(done, 5)), B.and(sandy, C.gte(to, M.sub(goal, 0.01))), B.and(wet, C.gte(done, M.mul(size, WORDS))));
-const moving = B.and(typing, B.not(is1, null));
+const over = B.and(live, any(B.and(is1, C.gte(done, 5)), B.and(sandy, C.gte(to, M.sub(goal, 0.01))), B.and(wet, C.gte(done, M.mul(size, WORDS)))));
+const moving = B.and(live, B.not(is1, null));
 set(PRESS, {
-	ok: pick(typing, good, 3), right: M.add(right, good), wrong: M.add(wrong, bad),
-	fx: pick(moving, x, fx), tx: to, t0: pick(moving, clock, t0), du: pick(moving, pick(good, pick(B.and(wet, lastLetter), 1.3, 0.7), 0.9), du),
+	ok: pick(typing, pick(C.eq(pz, 0), good, ok), 3), right: M.add(right, good), wrong: M.add(wrong, bad),
+	fx: pick(moving, x, fx), tx: pick(live, to, tx), t0: pick(moving, clock, t0), du: pick(moving, pick(good, pick(B.and(wet, lastLetter), 1.3, 0.7), 0.9), du),
 	k: done, ph: pick(over, M.add(ph, pick(B.or(is3, is7), 0.5, 1)), ph)
 }, 'Press');
 
@@ -229,7 +235,8 @@ const each = (n, label) => { const w = when(M.mod(n, 2), label); return [w.on, w
 const RIGHT = each(right, 'A right letter'), WRONG = each(wrong, 'A wrong letter');
 const hatched = when(is2, 'The egg breaks').on, end3 = when(is35, 'The first stretch is done').on, end5 = when(is6, 'The water is near').on, end7 = when(is75, 'The first swim is done').on, end9 = when(isHome, 'Open water').on;
 set(start, { ph: 1, k: 0, ok: 2, fx: 0, tx: 0, t0: 0, du: 1, sd: M.floor(M.mod(M.mul(clock, 97), 997)) }, 'Begin');
-set(arrive, { ph: 0, k: 0, ok: 2, fx: 0, tx: 0, t0: 0, du: 1 }, 'Arrive');
+set(home, { ph: 0, k: 0, ok: 2, fx: 0, tx: 0, t0: 0, du: 1 }, 'Arrive');
+set(paused, { pz: 1 }, 'Paused'); set(unpaused, { pz: 0 }, 'Goes on');
 const walk = later(hatched, 1.7, 'The turtle leaves the nest', fresh), fact1 = later(hatched, 4.4, 'Fact 1', fresh), fact2 = later(end3, 1.2, 'Fact 2', fresh), fact3 = later(end7, 1.6, 'Fact 3', fresh);
 const wade = later(end5, 0.7, 'Into the water', fresh), closes = later(end5, 2.5, 'The surface closes', fresh), dip = later(end5, 2.6, 'Under the surface', fresh), swim = later(end5, 4.4, 'The first word', fresh);
 const ends = later(end9, 1.8, 'The end card', fresh);
@@ -249,7 +256,12 @@ wire([...PRESS, ...fresh, walk, fact1, fact2, fact3, bCont, wade, dip, swim, end
 N('gOver', 'setgamestate', 'Show the end card', 300, -340, { state: 'over', outcome: 'open sea', reset: false });
 wire(ends, 'gOver', 'trigger');
 N('look', 'setcamera', 'The beach camera', -300, -400, { camera: 'Game camera' });
-wire([arriveMe, ...start], 'look', 'trigger');
+// Restart from the sea comes back to the beach view; leaving Play ends in the menu too, and must not take the
+// editor's view along, so it waits a moment and looks only if I still play
+const left_ = node(N('leftMe', 'onplaystop', 'I leave Play', -560, -500, { who: 'me' }));
+const switchOf = (name, setBy, resetBy) => { const id = 'is-' + name; N(id, 'latch', 'Switch: ' + name, -300, 1000, { initial: false, perPlay: false }); wire(setBy, id, 'set'); wire(resetBy, id, 'reset'); return node(id); };
+const restarted = when(B.and(switchOf('playing', arriveMe, left_), switchOf('title', later(toMenu, 0.2, 'At the title', start), [arriveMe, ...start])), 'Restarted').on;
+wire([arriveMe, restarted, ...start], 'look', 'trigger');
 N('lookSea', 'setcamera', 'The sea camera', -300, -240, { camera: 'Sea camera' });
 wire(dip, 'lookSea', 'trigger');
 
@@ -279,7 +291,12 @@ const shows = {
 	'tap-on': B.and(noFact, tapOn), 'tap-off': B.and(noFact, off(tapOn)), 'voice-on': voice, 'voice-off': off(voice), 'music-on': music, 'music-off': off(music)
 };
 for (let i = 1; i <= 6; i++) shows['place-' + i] = C.eq(place, i);
-for (const n of ['voice', 'music']) for (const o of ['on', 'off']) shows[n + '2-' + o] = shows[n + '-' + o];
+for (const n of ['voice', 'music']) for (const o of ['on', 'off']) for (const s of ['2', '3']) shows[n + s + '-' + o] = shows[n + '-' + o];
+// `opens` on these buttons is for app versions after 2.5.3; there the press never reaches the graph. An older one
+// sends the press instead, and gets told where its own menu is
+N('is-old', 'latch', 'An older app: say where the menu is', -300, 900, { initial: false, perPlay: true });
+wire([button('opt-btn'), button('acc-btn')], 'is-old', 'set');
+shows['old-hint'] = node('is-old'); shows['menu-hint'] = off(node('is-old'));
 for (const l of 'ABCD') shows['tap' + l] = tapping;
 [is25, is4, is8].forEach((v, i) => { for (const part of ['title', 'text', 'source']) shows['fact' + (i + 1) + '-' + part] = v; });
 for (const [element, v] of Object.entries(shows)) { N('v-' + element, 'hudvisible', 'Show ' + element, 840, 0, { element, action: 'hide' }); wire(v, 'v-' + element, 'visible'); }
@@ -366,7 +383,7 @@ go('The crack widens', 'Hatching egg top', [0, 0.065, 0], calc('div', M.max(M.mu
 const broken = { trigger: hatched, back: fresh };
 act('moveto', 'The top falls away', 'Hatching egg top', { x: -0.3, y: -0.16, z: 0.95, space: 'offset', duration: 1.1 }, broken);
 const drop = later(hatched, 0.45, 'Then it comes down', fresh);
-act('moveto', 'Up first', 'Hatching egg top', { x: 0, y: 0.5, z: 0, space: 'offset', duration: 0.6 }, { trigger: hatched, back: drop });
+act('moveto', 'Up first', 'Hatching egg top', { x: 0, y: 0.5, z: 0, space: 'offset', duration: 0.6 }, { trigger: hatched, back: [drop, ...fresh] });
 act('rotateto', 'It tumbles', 'Hatching egg top', { axis: 'x', angle: 86, duration: 1.1 }, broken);
 act('rotateto', 'and rolls over', 'Hatching egg top', { axis: 'z', angle: 143, duration: 1.1 }, broken);
 act('moveto', 'The shell slips back', 'Hatching egg', { x: -0.3, y: -0.05, z: -0.08, space: 'offset', duration: 1.3 }, broken);
@@ -375,7 +392,7 @@ act('rotateto', 'and tips over', 'Hatching egg', { axis: 'z', angle: 43, duratio
 // the beach camera: menu, nest, walk. Leaving one view and going to the next take the same time, so it is one move
 go('The dolly goes along', 'Camera dolly', [100, 0, 0], cam100);
 go('and down the slope', 'Camera dolly', [0, -8.8, 0], down100(cam));
-for (const [label, view, trigger, back] of [['In to the nest', 'Nest view', start, [walk, arrive]], ['Out beside the turtle', 'Walk view', walk, fresh]])
+for (const [label, view, trigger, back] of [['In to the nest', 'Nest view', start, [walk, ...home]], ['Out beside the turtle', 'Walk view', walk, fresh]])
 	for (const type of ['moveto', 'rotateto']) {
 		N(type + view, 'objectselector', view, 900, moves * 80, { selected: view });
 		act(type, label, 'Game camera', { duration: 3.4 }, { trigger, back, to: [type + view, 'object'] });
@@ -400,7 +417,7 @@ act('setuniform', 'Tracks reach the turtle', 'Turtle tracks', { uniform: 'u_reac
 const sea01 = calc('mul', isSea, 1), under = calc('mul', sea01, calc('clamp', calc('div', calc('add', x, 2.5), 2.5), 1));
 const reading = calc('mul', calc('add', factUp, calc('mul', isHome, 1)), voice, 'a fact is read');
 const mix = { waves: calc('mul', calc('sub', 1, sea01), calc('sub', 0.42, calc('mul', reading, 0.14))), under: calc('mul', under, 0.34), music: calc('mul', music, calc('sub', 0.3, calc('mul', reading, 0.15))) };
-[is25, is4, is8, isHome].forEach((v, i) => { mix['fact' + (i + 1)] = calc('mul', calc('mul', v, 0.95), voice); });
+[is25, is4, is8, isHome].forEach((v, i) => { mix['fact' + (i + 1)] = calc('mul', calc('mul', v, 0.95), calc('mul', voice, calc('sub', 1, pz))); });
 // the way there: the beach is the first half, the sea the second
 N('w-bar', 'hudbar', 'HUD progress', 620, -90, { element: 'progress', min: 0, max: 100 });
 wire(calc('add', calc('mul', calc('sub', 1, sea01), calc('mul', calc('clamp', calc('div', x, 12), 1), 50)), calc('mul', sea01, calc('add', 50, calc('mul', calc('clamp', calc('div', x, 23), 1), 50)))), 'w-bar', 'value');
@@ -436,7 +453,7 @@ const main = builder.done();
 const pickIds = (re) => main.nodes.filter((n) => re.test(n.id) && n.type !== 'group' && n.type !== 'note').map((n) => n.id);
 G('g-keys', 'Letter keys', pickIds(/^key[A-Z]$/), 0, -40);
 G('g-buttons', 'Buttons and switches', pickIds(/^(b-|is-)/), 0, 160);
-G('g-game', 'Start, end and camera', pickIds(/^(gPlaying|gOver|arrive|arriveMe|look|lookSea|clock)$/), 0, 360);
+G('g-game', 'Start, end and camera', pickIds(/^(gPlaying|gOver|gResume|arrive|arriveMe|toMenu|paused|unpaused|leftMe|look|lookSea|clock)$/), 0, 360);
 G('g-memory', 'What the game remembers', pickIds(/^(v_|set|snapshot)/), 260, -40);
 G('g-rules', 'The rules: Math, Compare, tables', pickIds(/^(m|t|w|c|d|say)[0-9]+$/), 260, 160);
 G('g-words', 'HUD: words', pickIds(/^w-/), 520, -40);
@@ -451,6 +468,11 @@ const hudButton = (id, anchor, x, y, w, h, label, style = {}) => ({ id, kind: 'b
 const quiet = { size: 13, weight: '500', bg: 'rgba(12, 24, 44, 0.62)', color: SOFT, border: LINE, radius: 14 };
 /** a switch: a button with no words of its own, and the words for on and off over it */
 const onOff = (id, label, x, y, w, h) => [hudButton('sw-' + id, 'bottom-center', x, y, w, h, '\u00a0', quiet), ...['on', 'off'].map((o) => text(id + '-' + o, 'bottom-center', x, y, w, h, label + ': ' + o, { size: 12, weight: '500', color: SOFT }, { z: 4 }))];
+/** the app's own pages: Options is its game menu, Accessibility that page of it */
+const appButtons = (options, access, y = 126) => [
+	{ ...hudButton(options, 'bottom-center', -62, y, 116, 44, 'Options', { ...quiet, size: 14 }), opens: 'menu' },
+	{ ...hudButton(access, 'bottom-center', 62, y, 116, 44, 'Accessibility', { ...quiet, size: 14 }), opens: 'accessibility' }
+];
 const TAP = { size: 34, weight: '700', bg: 'rgba(246, 239, 226, 0.94)', color: '#1b2436', border: '#ffd9a0', radius: 20 };
 const screens = [
 	{
@@ -458,9 +480,23 @@ const screens = [
 		elements: [
 			text('title', 'top-center', 0, 92, 360, 64, 'First Tide', { size: 52, weight: '600', color: '#fff4e0' }),
 			text('subtitle', 'top-center', 0, 160, 330, 50, 'A baby turtle, a quiet beach and a long way to swim. One letter is one step.', { size: 17, color: '#f4e3cc' }, { wrap: true }),
-			hudButton('start-btn', 'bottom-center', 0, 122, 240, 58, 'Begin', { size: 20 }),
-			text('menu-hint', 'bottom-center', 0, 78, 350, 34, 'Type, or tap the letters. There is no timer.', { size: 13, color: '#e8dccb' }, { wrap: true }),
-			...onOff('voice2', 'Voice', -66, 28, 124, 40), ...onOff('music2', 'Music', 66, 28, 124, 40)
+			hudButton('start-btn', 'bottom-center', 0, 186, 240, 58, 'Begin', { size: 20 }),
+			...appButtons('opt-btn', 'acc-btn'),
+			text('menu-hint', 'bottom-center', 0, 80, 350, 34, 'Type, or tap the letters. There is no timer.', { size: 13, color: '#e8dccb' }, { wrap: true }),
+			text('old-hint', 'bottom-center', 0, 80, 350, 34, 'Both are under Menu, at the top right.', { size: 13, color: '#e8dccb' }, { wrap: true }),
+			...onOff('voice2', 'Voice', -62, 28, 116, 40), ...onOff('music2', 'Music', 62, 28, 116, 40)
+		]
+	},
+	{
+		// the title again, over the game as it stands. `opens: 'menu'` below is what makes Menu and Esc come here
+		id: 'pause', name: 'Title, game under way', showWhile: 'paused', input: 'menu',
+		elements: [
+			text('pause-title', 'top-center', 0, 92, 360, 64, 'First Tide', { size: 52, weight: '600', color: '#fff4e0' }),
+			text('pause-sub', 'top-center', 0, 160, 330, 26, 'The turtle waits for you.', { size: 17, color: '#f4e3cc' }),
+			hudButton('back-btn', 'bottom-center', 0, 232, 240, 58, 'Continue', { size: 20 }),
+			hudButton('new-btn', 'bottom-center', 0, 172, 240, 48, 'New game', { ...quiet, size: 17, weight: '600', color: INK }),
+			...appButtons('opt-btn2', 'acc-btn2', 116),
+			...onOff('voice3', 'Voice', -62, 28, 116, 40), ...onOff('music3', 'Music', 62, 28, 116, 40)
 		]
 	},
 	{
