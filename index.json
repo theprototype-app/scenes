@@ -441,6 +441,73 @@
 			"bytes": 156379,
 			"scene": "examples/night-street/scene.tpscene",
 			"thumb": "examples/night-street/thumb.webp"
+		},
+		{
+			"slug": "torn-banners",
+			"title": "Torn Banners",
+			"description": "War banners on a castle gate. Press the red button and a gale tears them to rags, click the great blade and it swings through the sheets",
+			"author": "theprototype",
+			"license": "CC0-1.0",
+			"tags": [
+				"cloth",
+				"tearing",
+				"wind",
+				"castle",
+				"showcase"
+			],
+			"bytes": 20613,
+			"scene": "examples/torn-banners/scene.tpscene",
+			"thumb": "examples/torn-banners/thumb.webp"
+		},
+		{
+			"slug": "castle-siege",
+			"title": "Castle Siege",
+			"description": "Five loaded cannons and a castle. Click a cannon and watch the wall, the gate, a tower or the great window come down stone by stone",
+			"author": "theprototype",
+			"license": "CC0-1.0",
+			"tags": [
+				"breaking",
+				"physics",
+				"cloth",
+				"castle",
+				"showcase"
+			],
+			"bytes": 6781136,
+			"scene": "examples/castle-siege/scene.tpscene",
+			"thumb": "examples/castle-siege/thumb.webp"
+		},
+		{
+			"slug": "hair-salon",
+			"title": "Hair salon",
+			"description": "Five heads of real strands. Press Play, turn on the dryer, then the shower, and watch the hair blow and drip",
+			"author": "theprototype",
+			"license": "CC0-1.0",
+			"tags": [
+				"hair",
+				"wind",
+				"rain",
+				"toy"
+			],
+			"bytes": 24397,
+			"scene": "examples/hair-salon/scene.tpscene",
+			"thumb": "examples/hair-salon/thumb.webp"
+		},
+		{
+			"slug": "highland-meadow",
+			"title": "Highland meadow",
+			"description": "Shaggy cattle in tall grass, every hair and blade in one wind. Pull the lever for a gale, press a button for rain or sun",
+			"author": "theprototype",
+			"license": "CC0-1.0",
+			"tags": [
+				"fur",
+				"grass",
+				"wind",
+				"rain",
+				"nature"
+			],
+			"bytes": 152336,
+			"scene": "examples/highland-meadow/scene.tpscene",
+			"thumb": "examples/highland-meadow/thumb.webp"
 		}
 	],
 	"games": [
