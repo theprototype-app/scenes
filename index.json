@@ -314,7 +314,7 @@
 				"weather",
 				"showcase"
 			],
-			"bytes": 40868,
+			"bytes": 39470,
 			"scene": "templates/storm-at-sea/scene.tpscene",
 			"thumb": "templates/storm-at-sea/thumb.webp"
 		}
@@ -333,7 +333,7 @@
 				"water",
 				"showcase"
 			],
-			"bytes": 47983,
+			"bytes": 46763,
 			"scene": "examples/harbour/scene.tpscene",
 			"thumb": "examples/harbour/thumb.webp"
 		},
@@ -376,7 +376,7 @@
 				"water",
 				"showcase"
 			],
-			"bytes": 22816,
+			"bytes": 22317,
 			"scene": "examples/island-ocean/scene.tpscene",
 			"thumb": "examples/island-ocean/thumb.webp"
 		},
