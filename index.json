@@ -314,7 +314,7 @@
 				"weather",
 				"showcase"
 			],
-			"bytes": 39470,
+			"bytes": 39562,
 			"scene": "templates/storm-at-sea/scene.tpscene",
 			"thumb": "templates/storm-at-sea/thumb.webp"
 		}
