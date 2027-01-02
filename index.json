@@ -775,7 +775,7 @@
 				"multiplayer",
 				"physics"
 			],
-			"bytes": 232066,
+			"bytes": 229571,
 			"scene": "games/race/scene.tpscene",
 			"thumb": "games/race/thumb.webp"
 		},
